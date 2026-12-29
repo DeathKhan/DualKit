@@ -1,0 +1,58 @@
+#!/bin/bash
+# Exercise the switcher as a user would on the dedicated, disposable test AVD.
+set -euo pipefail
+test_device() { adb -s emulator-5584 "$@"; }
+[[ $(test_device emu avd name |head -1|tr -d '\r') = DuoSwipe ]]
+test_device shell <<'ANDROID'
+set -eu
+check() {
+    state=$(dumpsys activity service org.dualkit.app/org.duo.lower.Lower snapshot)
+    echo "$state" |grep -F "$1"
+    echo "$state" |grep -F "$2"
+}
+swipe() {
+    input -d 2 swipe "$1" 951 "$1" 562 260
+    sleep .8
+}
+action() {
+    input -d 2 tap "$1" 835
+    sleep .9
+}
+arrivals() {
+    dumpsys activity service org.dualkit.app/org.duo.lower.Lower |sed -n 's/^ *Upper arrivals drawn=//p'
+}
+before=$(arrivals)
+am force-stop com.android.settings
+input -d 2 keyevent 4
+input -d 0 keyevent 3
+sleep .65
+check 'Navigation=accessibility activity=false' 'Top=0 bottom=0 both=0'
+input -d 2 tap 640 945
+sleep .65
+check 'panel=true' 'activity=false'
+am start --display 0 -a android.settings.SETTINGS
+sleep 1
+swipe 88
+check 'Navigation=accessibility activity=true' 'Top=1 bottom=0 both=0 close=1'
+action 950
+check 'panel=false' 'Top=0 bottom=1 both=0 close=1'
+swipe 640
+check 'Navigation=accessibility activity=true' 'Top=0 bottom=1 both=0 close=1'
+action 950
+check 'panel=false' 'Top=1 bottom=0 both=0 close=1'
+[ "$(arrivals)" = "$((before+1))" ]
+check 'transition=false' 'bridge=true'
+swipe 1200
+check 'Navigation=accessibility activity=true' 'Top=1 bottom=0 both=0 close=1'
+action 1110
+check 'panel=false' 'Top=0 bottom=0 both=0 close=0'
+am start --display 2 -a android.intent.action.SHOW_ALARMS
+sleep .9
+swipe 1200
+check 'Navigation=accessibility activity=false' 'Top=0 bottom=1 both=0 close=1'
+action 950
+check 'transition=false' 'Top=1 bottom=0 both=0 close=1'
+[ "$(arrivals)" = "$((before+2))" ]
+dumpsys activity activities |grep topResumedActivity |grep com.android.deskclock
+am force-stop com.android.deskclock
+ANDROID

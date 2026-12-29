@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+dev(){ adb -s emulator-5584 "$@"; }
+[[ $(dev emu avd name|head -1|tr -d '\r') == DuoSwipe ]]
+apksigner sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out build/test.apk app/build/outputs/apk/runTests/DualKit_0.1.33-runTests.apk
+dev install -r --no-incremental build/test.apk
+dev shell <<'ANDROID'
+appops set org.dualkit.app SYSTEM_ALERT_WINDOW allow
+settings put secure enabled_accessibility_services org.dualkit.app/org.duo.lower.SwipeService
+settings put secure accessibility_enabled 1
+ime enable org.dualkit.app/org.duo.keyboard.DuoIME
+ime set org.dualkit.app/org.duo.keyboard.DuoIME
+sleep 1
+jar=$(pm path org.dualkit.app|head -1|cut -d: -f2)
+owner=$(pm list packages -U org.dualkit.app|sed -n 's/^package:org.dualkit.app uid://p')
+for pid in $(pidof dualkit.tasks);do kill "$pid";done
+CLASSPATH="$jar" nohup app_process /system/bin --nice-name=dualkit.tasks org.duo.lower.Tasks "$owner" 2 </dev/null >/data/local/tmp/dk.log 2>&1 &
+sleep 2
+cat /data/local/tmp/dk.log
+dumpsys activity service org.dualkit.app/org.duo.lower.Lower snapshot |head -15
+ANDROID

@@ -1,0 +1,135 @@
+#!/bin/bash
+# Only run with test activities and a virtual secondary display.
+set -euo pipefail
+dev(){ adb -s emulator-5584 "$@"; }
+[[ $(dev emu avd name |head -1|tr -d '\r') = DuoSwipe ]]
+dev shell 'cmd display get-displays |grep "^Display id 2: .*Overlay #1" >/dev/null'
+dev shell <<'ANDROID'
+set -eu
+[ "$(settings get secure default_input_method)" = org.dualkit.app/org.duo.keyboard.DuoIME ]
+imeState(){ dumpsys activity service org.dualkit.app/org.duo.keyboard.DuoIME duo-layout; }
+panel(){ dumpsys activity service org.dualkit.app/org.duo.lower.Lower snapshot; }
+check(){
+    for n in $(seq 1 32); do
+        "$1" | grep -F "$2" >/dev/null && return 0
+        sleep .1
+    done
+    "$1"; echo "Expected $2";exit 1
+}
+tap(){ input -d 2 tap "$1" "$2"; }
+show(){
+    input -d 2 swipe 510 952 510 550 175
+    check panel 'panel=true'
+    check panel "$2"
+    sleep .3
+    tap 262 "$1"
+    check imeState 'trackpad=true pending=false quick=true'
+    check imeState 'editor=1 expanded=true'
+    check panel 'Keyboard trackpad=true'
+}
+closePad(){
+    tap 1230 40
+    check imeState 'active=false'
+    check panel 'Keyboard trackpad=false'
+}
+am force-stop com.android.settings
+am force-stop org.duo.displaytest
+am force-stop org.duo.keyboardtest
+input -d 0 keyevent HOME
+sleep .7
+show 720 'Top=0 bottom=0'
+closePad
+am start -W --display 0 -n org.duo.displaytest/.DisplayTest
+am start -W --display 2 -n org.duo.displaytest/.DisplayTest -f 0x18000000
+sleep .45
+show 585 'Top=1 bottom=1'
+tap 453 430
+sleep .5
+check panel 'Keyboard trackpad=true'
+closePad
+am force-stop org.duo.displaytest
+am start -W --display 2 -a android.settings.SETTINGS
+sleep .6
+show 720 'activity=true'
+sleep .8
+check imeState 'hostType=presentation'
+# View.isShown() remains true even when window policy hides the surface.
+panelSurface(){
+    dumpsys window windows | awk '/Window #[0-9]+ Window/{panel=($0 ~ /u0 org.dualkit.app}/)} panel && /Surface: shown=true/{print "shown"}'
+}
+check panelSurface shown
+panelWindow(){
+    dumpsys window windows | awk '/Window #[0-9]+ Window.*u0 org.dualkit.app}/{print $3;exit}'
+}
+before=$(panelWindow)
+[ -n "$before" ]
+am start -W --display 0 -n org.duo.displaytest/.DisplayTest
+sleep 1
+check imeState 'trackpad=true pending=false quick=true'
+check panelSurface shown
+[ "$(panelWindow)" = "$before" ]
+# Leaving Settings while a regular app is on top must not replace the panel.
+input -d 2 keyevent HOME
+sleep .8
+check imeState 'hostType=presentation'
+check panelSurface shown
+[ "$(panelWindow)" = "$before" ]
+am start -W --display 0 -a android.settings.SETTINGS
+sleep .8
+check imeState 'hostType=presentation'
+check panelSurface shown
+[ "$(panelWindow)" = "$before" ]
+am start -W --display 0 -n org.duo.displaytest/.DisplayTest
+sleep .8
+check imeState 'hostType=presentation'
+check panelSurface shown
+[ "$(panelWindow)" = "$before" ]
+input -d 0 keyevent HOME
+sleep .8
+check imeState 'hostType=overlay'
+check panelSurface shown
+am force-stop org.duo.displaytest
+am start -W --display 2 -a android.settings.SETTINGS
+sleep .8
+check imeState 'hostType=presentation'
+check panelSurface shown
+closePad
+am force-stop com.android.settings
+am start -W --display 0 -n org.duo.keyboardtest/.Editor
+# Tap the real field after window focus settles, outside the virtual panel overlay.
+sleep .35
+input -d 0 tap 1190 147
+check imeState 'active=true editor=1'
+sleep .6
+input -d 0 text duo
+input -d 2 swipe 510 952 510 550 175
+check panel 'panel=true'
+sleep .3
+tap 162 720
+check imeState 'trackpad=false pending=false quick=true visible=true'
+tap 180 39
+check imeState 'combined=true'
+# Drag from the pad across the keys. Only a fresh tap should enter a digit.
+input -d 2 swipe 400 730 880 136 700
+tap 108 39
+check imeState 'combined=false'
+check imeState 'trackpad=true pending=false quick=true'
+tap 48 39
+check imeState 'trackpad=false'
+sleep .3
+tap 59 156
+uiautomator dump /data/local/tmp/quick.xml >/dev/null
+grep -q 'text="duo1".*android.widget.EditText' /data/local/tmp/quick.xml
+rm /data/local/tmp/quick.xml
+# Removing the field must not close a user-opened keyboard.
+input -d 0 keyevent HOME
+sleep .8
+check imeState 'trackpad=false pending=false quick=true visible=true'
+am start -W --display 0 -n org.duo.keyboardtest/.Editor
+sleep .7
+input -d 0 tap 1190 147
+check imeState 'trackpad=false pending=false quick=true visible=true'
+closePad
+am force-stop org.duo.keyboardtest
+echo "Keyboard + Trackpad checks passed"
+ANDROID

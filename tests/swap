@@ -1,0 +1,63 @@
+#!/bin/bash
+# Only on our disposable AVD. Assert actual task identity and display, not just counts.
+set -euo pipefail
+dev(){ adb -s emulator-5584 "$@"; }
+[[ $(dev emu avd name |head -1|tr -d '\r') = DuoSwipe ]]
+dev shell <<'ANDROID'
+set -eu
+state(){ dumpsys activity service org.dualkit.app/org.duo.lower.Lower snapshot; }
+check(){ state |grep -F "$1"; }
+front(){
+    dumpsys activity activities | awk -v screen="#$1" '
+        /^Display #/{wanted=($2==screen)}
+        wanted && /topResumedActivity=/{print $(NF-1),$NF;wanted=0}'
+}
+open(){ input -d 2 swipe 640 950 640 560 230; sleep .7; check 'panel=true'; }
+tap(){ input -d 2 tap 950 "${1:-835}"; sleep 1.6; }
+verify(){
+    echo "Top $(front 0)   Bottom $(front 2)"
+    [ "$(front 0)" = "$1" ] && [ "$(front 2)" = "$2" ] || exit 1
+    check 'panel=false'
+    check 'transition=false'
+    dumpsys input |grep -A2 'FocusedWindows:' |grep 'displayId=0,' |grep -F "${1%%/*}/"
+}
+clean(){
+    for pkg in com.android.settings com.android.deskclock org.duo.displaytest;do am force-stop "$pkg";done
+    sleep .5
+}
+bothWays(){
+    sleep .85
+    upper=$(front 0);lower=$(front 2)
+    [ -n "$upper" ] && [ -n "$lower" ] && [ "$upper" != "$lower" ] || exit 1
+    open; check 'Top=1 bottom=1 both=0'; tap; verify "$lower" "$upper"
+    open; tap; verify "$upper" "$lower"
+}
+clock(){ am start --display "$1" -a android.intent.action.SHOW_ALARMS; sleep .6; }
+testapp(){ am start --display "$1" -n org.duo.displaytest/.DisplayTest; sleep .6; }
+clean
+clock 0; testapp 2; bothWays
+settings put global animator_duration_scale 0
+trap 'settings put global animator_duration_scale 1' EXIT
+bothWays
+settings put global animator_duration_scale 1
+# User chooses an older lower task. The current lower task remains in recents.
+upper=$(front 0); lower=$(front 2)
+am start --display 2 -f 0x18000000 -n org.duo.displaytest/.DisplayTest; sleep .85
+open; check 'Top=1 bottom=2 both=0'; tap; verify "$lower" "$upper"; check 'bottom=2'
+clean
+am start --display 0 -a android.settings.SETTINGS; sleep .8; clock 2; bothWays
+clean
+# While the panel is open a new foreground app must not be displaced by Swap.
+clock 0; testapp 2; lower=$(front 2); open
+input -d 0 keyevent 3; sleep .7; upper=$(front 0)
+check 'panel=true'; tap; check 'panel=true'
+[ "$(front 0)" = "$upper" ] && [ "$(front 2)" = "$lower" ] || exit 1
+input -d 2 tap 640 340; sleep .6
+clean
+# A single task with a secondary Presentation must stay paired.
+am start --display 0 -n org.duo.displaytest/.DisplayTest --ez both true; sleep .8; clock 2
+open; check 'Top=0 bottom=1 both=1'
+input -d 2 tap 640 340; sleep .6
+clean
+echo 'Swap checks passed'
+ANDROID

@@ -1,0 +1,56 @@
+#!/bin/bash
+# Build the settings activity in an isolated test package. No production APK changes.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build
+testdir=$(mktemp -d "$PWD/build/access-preview.XXXXXX")
+trap 'rm -rf -- "$testdir"' EXIT
+tar --exclude=app/build --exclude=app/.cxx --exclude=app/.gradle -cf - app build.gradle.kts gradle gradle.properties gradlew settings.gradle stubs | tar -xf - -C "$testdir"
+out=$PWD/build/access-preview.apk
+cd "$testdir"
+mkdir -p build/stub
+javac --release 11 -cp "$ANDROID_HOME/platforms/android-36/android.jar" -d build/stub stubs/*.java
+jar cf build/api.jar -C build/stub .
+sed -i 's/applicationId = "org.dualkit.app"/applicationId = "org.dualkit.setupcheck"/' app/build.gradle.kts
+cat >app/src/main/AndroidManifest.xml <<'MANIFEST'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application android:allowBackup="false" android:label="DualKit setup preview" android:theme="@style/DuoPreferences" android:enableOnBackInvokedCallback="true">
+    <activity android:name="org.duo.lower.Preferences" android:exported="true" android:excludeFromRecents="true"/>
+  </application>
+</manifest>
+MANIFEST
+python3 - <<'PY'
+from pathlib import Path
+p=Path('app/src/main/java/org/duo/lower/Preferences.kt')
+s=p.read_text()
+def replace(old,new):
+    global s
+    if old not in s: raise ValueError(old)
+    s=s.replace(old,new)
+replace('class Preferences : Activity() {','''class Preferences : Activity() {
+    private val profile by lazy { intent.getStringExtra("profile")?:"ungranted" }
+    private fun inert(){Toast.makeText(this,"Preview only",Toast.LENGTH_SHORT).show()}
+''')
+# Hold unrelated permissions constant and exercise the original provider policy and rendering.
+replace('private fun selected()=Settings.Secure.getString(contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("$packageName/")==true','private fun selected()=true')
+replace('Settings.canDrawOverlays(this)','true')
+replace('SwipeService.connected!=null','true')
+replace('SwipeService.connected==null','false')
+replace('val managerInstalled=installed(magisk)','val managerInstalled=profile!="missing"')
+replace('val binary=paths.any{java.io.File(it,"su").canExecute()} &&\n            (managerInstalled||paths.any{java.io.File(it,"magisk").canExecute()})','val binary=profile=="ungranted"')
+replace('val running=runCatching{Shizuku.pingBinder()}.getOrDefault(false)','val running=false')
+replace('installed(shizuku),running,allowed','false,running,allowed')
+replace('        Access.resume(this)','        // Offline preview')
+replace('if(it)Access.resume(this) else Access.stop(this)','inert()')
+replace('Access.root(this,true)','inert()')
+replace('Access.bind(this,false)','inert()')
+replace('Access.bind(this)','inert()')
+replace('Shizuku.addRequestPermissionResultListener(request)','Unit')
+replace('Shizuku.removeRequestPermissionResultListener(request)','Unit')
+replace('private fun launch(i:Intent){try{startActivity(i)}catch(e:ActivityNotFoundException){Access.note(this,"No app available for this action.")}}','private fun launch(i:Intent){inert()}')
+replace('private fun document(save:Boolean){','private fun document(save:Boolean){if(packageName=="org.dualkit.setupcheck"){inert();return}')
+p.write_text(s)
+PY
+./gradlew --offline --max-workers 5 :app:assembleRunTests
+apksigner sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out "$out" app/build/outputs/apk/runTests/*-runTests.apk
+aapt2 dump badging "$out"|grep "^package: name='org.dualkit.setupcheck'"

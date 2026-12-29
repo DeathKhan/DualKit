@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build/tests
+javac -d build/tests app/src/main/java/org/duo/keyboard/PanelProtocol.java tests/PanelProtocolTest.java
+java -cp build/tests org.duo.keyboard.PanelProtocolTest
+javac -d build/tests app/src/main/java/org/duo/lower/PanelResume.java tests/PanelResumeTest.java
+java -cp build/tests org.duo.lower.PanelResumeTest
+javac -d build/tests app/src/main/java/org/duo/{lower/PanelWindows,keyboard/PanelGeometry}.java tests/{PanelWindows,PanelGeometry}Test.java
+java -cp build/tests org.duo.lower.PanelWindowsTest
+java -cp build/tests org.duo.keyboard.PanelGeometryTest
+javac -d build/tests app/src/main/java/org/duo/keyboard/ManualPanel.java tests/ManualPanelTest.java
+java -cp build/tests org.duo.keyboard.ManualPanelTest
+javac -d build/tests app/src/main/java/org/duo/keyboard/PadMotion.java tests/PadMotionTest.java
+java -cp build/tests org.duo.keyboard.PadMotionTest
+javac -d build/tests app/src/main/java/org/duo/keyboard/KeySwipe.java tests/KeySwipeTest.java
+java -cp build/tests org.duo.keyboard.KeySwipeTest
+javac -d build/tests app/src/main/java/org/duo/lower/WatchSize.java tests/WatchSizeTest.java
+java -cp build/tests org.duo.lower.WatchSizeTest
+javac -d build/tests app/src/main/java/org/duo/lower/{SetupPolicy,ShellPolicy,SwitchPolicy,SettingPolicy,PointerMotion,SpeakerPolicy,VolumeHold,EdgeScale}.java tests/{Access,Settings,Edge,Pointer,Speakers}Test.java
+for test in Access Settings Edge Pointer Speakers; do java -cp build/tests org.duo.lower.${test}Test; done
+g++ -Wall -Werror -std=c++17 native/test.cpp -o build/tests/controller
+build/tests/controller
+mkdir -p build/tests-shell
+javac -d build/tests-shell app/src/main/java/org/duo/lower/{SetupPolicy,ShellPolicy,ShellService}.java $(find tests/shell -name '*.java')
+java -cp build/tests-shell org.duo.lower.HandshakeTest

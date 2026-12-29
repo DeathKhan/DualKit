@@ -1,0 +1,33 @@
+#!/system/bin/sh
+# Duo hardware test. Start with DroidDeck above an open manual input panel.
+set -eu
+ime(){
+    dumpsys activity service org.dualkit.app/org.duo.keyboard.DuoIME duo-layout
+}
+front(){
+    dumpsys window displays | awk '/Display: mDisplayId=/{low=($2=="mDisplayId=2")} low&&/mObscuringWindow=/{print $3}'
+}
+dumpsys window policy | grep 'secure=false' >/dev/null
+dumpsys activity activities | grep 'topResumedActivity=.*com.droiddeck.launcher/.FrontEndActivity' >/dev/null
+mode=$(ime | grep 'pending=false quick=true visible=true' | cut -d' ' -f5-9)
+[ -n "$mode" ]
+input keyevent KEYCODE_SLEEP
+sleep 2
+(sleep .2; input keyevent KEYCODE_WAKEUP) &
+wake=$!
+last=off
+missed=0
+for i in $(seq 1 48); do
+    app=$(front)
+    if [ "$last" != "$app" ]; then
+        echo "$(date +%s%3N) $app"
+        last=$app
+    fi
+    case "$app" in com.droiddeck.launcher*|com.android.launcher3*) missed=$((missed+1));; esac
+done
+wait "$wake"
+sleep .5
+ime | grep -F "$mode"
+case "$(front)" in org.dualkit.app*) ;; *) exit 1 ;; esac
+echo "Launcher visible in $missed samples"
+[ "$missed" = 0 ]

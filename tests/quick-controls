@@ -1,0 +1,64 @@
+#!/bin/bash
+# Only run on the disposable dual-screen AVD with the swipe service and DisplayTest.
+set -euo pipefail
+dev(){ adb -s emulator-5584 "$@"; }
+[[ $(dev emu avd name |head -1|tr -d '\r') == DuoSwipe ]]
+dev shell <<'ANDROID'
+set -eu
+state(){ dumpsys activity service org.dualkit.app/org.duo.lower.Lower snapshot; }
+check(){ state |grep -F "$1"; }
+swipe(){ input -d 2 swipe "$1" 951 "$1" 580 240; sleep .65; }
+drawer(){
+    dumpsys input |grep -A2 'FocusedWindows:' |grep 'displayId=2, .*org.duo.lower.AppDrawer'
+    input -d 2 keyevent BACK
+    sleep .6
+    dumpsys input |grep -A2 'FocusedWindows:' |grep "displayId=2, .*$1"
+}
+check 'attached=true bridge=true panel=false'
+check 'linked=true'
+input -d 2 motionevent DOWN 500 10
+input -d 2 motionevent MOVE 620 10
+input -d 2 motionevent UP 620 10
+sleep 1
+input -d 2 tap 640 101
+sleep .3
+check 'linked=false'
+sleep 1.5
+input -d 2 tap 640 101
+sleep .25
+check 'linked=true'
+sleep 2.65
+if dumpsys window windows |grep 'Window #.*Duo brightness}:';then exit 1;fi
+am force-stop org.duo.displaytest
+for i in 1 2 3 4 5; do
+    am start --display 2 -f 0x18000000 -n org.duo.displaytest/.DisplayTest
+    sleep .25
+done
+sleep .4
+swipe 120
+check 'bottom=5'
+input -d 2 swipe 410 804 410 553 260
+sleep .5
+check 'panel=true'
+swipe 640
+check 'panel=false'
+check 'bottom=5'
+drawer org.duo.displaytest
+# No dwell between the two gestures. The second one may precede panel attachment.
+am start --display 2 -f 0x18000000 -n org.duo.displaytest/.DisplayTest
+sleep .6
+input -d 2 swipe 640 950 640 500 75
+input -d 2 swipe 640 950 640 500 95
+sleep 1
+check 'panel=false'
+drawer org.duo.displaytest
+am force-stop org.duo.displaytest
+am start --display 2 -a android.settings.SETTINGS
+sleep 1
+swipe 640
+check 'activity=true'
+swipe 200
+check 'panel=false'
+drawer com.android.settings
+am force-stop com.android.settings
+ANDROID

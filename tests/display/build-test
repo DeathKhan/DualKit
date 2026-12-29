@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/sdk}
+export PATH=$ANDROID_HOME/build-tools/36.0.0:$PATH
+jar="$ANDROID_HOME/platforms/android-36/android.jar"
+p=$(mktemp -d)
+trap 'rm -r "$p"' EXIT
+javac --release 11 -cp "$jar" -d "$p" DisplayTest.java
+d8 --min-api 33 --lib "$jar" --output "$p" "$p"/org/duo/displaytest/*.class
+aapt2 link -I "$jar" --manifest AndroidManifest.xml -o "$p/raw.apk"
+(cd "$p"; zip -q raw.apk classes.dex)
+keytool -genkeypair -keystore "$p/test.jks" -storepass android -keypass android -alias test -dname CN=Emulator -keyalg RSA -validity 1 >/dev/null 2>&1
+apksigner sign --ks "$p/test.jks" --ks-pass pass:android "$p/raw.apk"
+adb -s emulator-5584 install --no-incremental "$p/raw.apk"

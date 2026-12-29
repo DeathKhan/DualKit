@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+dev(){ adb -s emulator-5584 "$@"; }
+[[ $(dev emu avd name|head -1|tr -d '\r') == DuoSwipe ]]
+dev shell 'settings put global overlay_display_devices 1280x960/240,secure'
+dev reboot
+dev wait-for-device
+for i in {1..120}; do
+    if [[ $(dev shell getprop sys.boot_completed |tr -d '\r') == 1 ]]; then break; fi
+    sleep 2
+done
+dev shell cmd display get-displays|grep '^Display id 2: .*Overlay #1'
+tests/avd-setup
+for component in display keyboard; do
+    if ! dev shell pm path org.duo.${component}test | grep -q '^package:'; then "tests/$component/build-test"; fi
+done
+tests/start

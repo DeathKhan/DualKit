@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+[[ -n "$version" ]]
+dest="build/preview-$version"
+mkdir -p "$dest"
+git diff --quiet HEAD -- || { echo 'Commit source changes before packaging.' >&2; exit 1; }
+git archive --format=zip --prefix=DualKit/ -o "$dest/DualKit-$version-source.zip" HEAD
+cd "$dest"
+unzip -tq "DualKit-$version-source.zip"
+sha256sum "DualKit-$version-source.zip" >SHA256SUMS

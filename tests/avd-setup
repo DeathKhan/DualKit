@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+dev(){ adb -s emulator-5584 "$@"; }
+[[ $(dev emu avd name|head -1|tr -d '\r') == DuoSwipe ]]
+dev shell 'settings put global overlay_display_devices 1280x960/240,secure; settings put system screen_off_timeout 1800000; input keyevent 82'
+mkdir -p build/decor
+javac --release 11 -d build/decor tests/QuickDecor.java
+d8 --min-api 33 --output build/decor.jar build/decor/QuickDecor.class
+dev push build/decor.jar /data/local/tmp/
+dev shell 'CLASSPATH=/data/local/tmp/decor.jar app_process /system/bin QuickDecor; input -d 2 keyevent HOME'

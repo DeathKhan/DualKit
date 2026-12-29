@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2011 The Android Open Source Project
+    modified
+    SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
+-->
+
+<merge
+    xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout
+        android:id="@+id/suggestions_strip_wrapper"
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:hapticFeedbackEnabled="false"
+        android:soundEffectsEnabled="false">
+        <!-- Provide audio and haptic feedback by ourselves based on the keyboard settings.
+             We just need to ignore the system's audio and haptic feedback settings. -->
+        <include layout="@layout/duo_modes" />
+        <LinearLayout
+            android:id="@+id/duo_edit_tools"
+            android:orientation="horizontal"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="match_parent">
+            <ImageButton
+                android:id="@+id/suggestions_strip_toolbar_key"
+                android:layout_width="@dimen/config_suggestions_strip_edge_key_width"
+                android:layout_height="@dimen/config_suggestions_strip_edge_key_width"
+                android:layout_gravity="center_vertical"
+                android:layout_weight="0"
+                android:layout_marginStart="1dp"
+                android:background="@drawable/toolbar_expand_key_background"
+                style="?attr/suggestionWordStyle"
+                android:contentDescription="@string/more_keys_strip_description" />
+            <HorizontalScrollView
+                android:id="@+id/toolbar_container"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="match_parent"
+                android:scrollbarThumbHorizontal="@color/toolbar_scrollbar"
+                android:visibility="gone">
+                <LinearLayout
+                    android:id="@+id/toolbar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:orientation="horizontal"
+                    style="?attr/suggestionWordStyle">
+                </LinearLayout>
+            </HorizontalScrollView>
+            <!-- Provide audio and haptic feedback by ourselves based on the keyboard settings.
+                 We just need to ignore the system's audio and haptic feedback settings. -->
+            <!-- todo: sth is fishy with that maxwidth
+                   check what is going on in the layout helper? -->
+            <LinearLayout
+                android:id="@+id/suggestions_strip"
+                android:orientation="horizontal"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:hapticFeedbackEnabled="false"
+                android:soundEffectsEnabled="false" />
+            <LinearLayout
+                android:id="@+id/pinned_keys"
+                android:orientation="horizontal"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:minWidth="0dp"
+                style="?attr/suggestionWordStyle">
+            </LinearLayout>
+        </LinearLayout>
+        <TextView
+            android:id="@+id/duo_pad_title"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:singleLine="true"
+            android:textSize="16sp"
+            android:textColor="#EBEDF1"
+            android:text="Trackpad"
+            android:visibility="gone" />
+        <LinearLayout
+            android:id="@+id/duo_window_actions"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="end"
+            android:orientation="horizontal">
+            <ImageButton
+                android:id="@+id/duo_placement"
+                android:layout_width="@dimen/config_suggestions_strip_edge_key_width"
+                android:layout_height="match_parent"
+                android:scaleType="center"
+                android:visibility="gone"
+                android:background="?android:attr/selectableItemBackgroundBorderless" />
+            <ImageButton
+                android:id="@+id/duo_fullscreen"
+                android:layout_width="@dimen/config_suggestions_strip_edge_key_width"
+                android:layout_height="match_parent"
+                android:scaleType="center"
+                android:src="@drawable/duo_fullscreen"
+                android:visibility="gone"
+                android:background="?android:attr/selectableItemBackgroundBorderless" />
+            <ImageButton
+                android:id="@+id/duo_action_two"
+                android:layout_width="@dimen/config_suggestions_strip_edge_key_width"
+                android:layout_height="match_parent"
+                android:scaleType="center"
+                android:src="@drawable/duo_fullscreen"
+                android:visibility="gone"
+                android:background="?android:attr/selectableItemBackgroundBorderless" />
+            <ImageButton
+                android:id="@+id/duo_dismiss"
+                android:layout_width="@dimen/config_suggestions_strip_edge_key_width"
+                android:layout_height="match_parent"
+                android:scaleType="center"
+                android:src="@drawable/duo_dismiss"
+                android:contentDescription="@string/space_swipe_hide_keyboard_entry"
+                android:visibility="gone"
+                android:background="?android:attr/selectableItemBackgroundBorderless" />
+        </LinearLayout>
+    </LinearLayout>
+</merge>

@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Run on the disposable Android 16 test AVD after tests/start."""
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as xml
+
+def adb(*args):
+    return subprocess.check_output(["adb","-s","emulator-5584",*args],text=True)
+if adb("emu","avd","name").splitlines()[0]!="DuoSwipe":
+    raise SystemExit("Requires the DuoSwipe test AVD")
+def shell(*args):
+    return adb("shell",*args)
+def screen():
+    result=shell("uiautomator dump /data/local/tmp/dualkit-ui.xml >/dev/null && cat /data/local/tmp/dualkit-ui.xml")
+    return {n.get("text"):n.get("bounds") for n in xml.fromstring(result).iter("node") if n.get("text")}
+def tap(label):
+    items=screen()
+    if label not in items:
+        raise AssertionError((label,items))
+    left,top,right,bottom=map(int,re.findall(r'\d+',items[label]))
+    shell("input","-d","0","tap",str((left+right)//2),str((top+bottom)//2))
+    time.sleep(.45)
+def back():
+    shell("input -d 0 keyevent BACK")
+    time.sleep(.5)
+def find(phrase):
+    field=screen()["Search settings"]
+    left,top,right,bottom=map(int,re.findall(r'\d+',field))
+    shell("input -d 0 tap %d %d; sleep .35; input -d 0 text %s"%((left+right)//2,(top+bottom)//2,phrase))
+    time.sleep(.6)
+shell("am start -W --display 0 -f 0x10008000 -n org.dualkit.app/org.duo.lower.Preferences")
+home=screen()
+assert "Setup" in home and not {"Feature access","System","Set up DualKit"}.intersection(home)
+assert "Dual-screen controls" in home, "landscape should start in Setup"
+tap("Displays")
+assert "Top rotation" in screen()
+# The first key may only leave Android's touch mode. A second Right is idempotent.
+shell("input gamepad -d 0 keyevent DPAD_RIGHT DPAD_RIGHT DPAD_LEFT DPAD_UP BUTTON_A")
+time.sleep(.45)
+assert "Animate window moves" in screen(), "Controller couldn't switch sections"
+shell("input gamepad -d 0 keyevent BUTTON_B DPAD_DOWN DPAD_RIGHT")
+time.sleep(.45)
+assert "Top rotation" in screen(), "Controller couldn't return to Displays"
+tap("Setup")
+assert "Dual-screen controls" in screen()
+for provider,other in (("Shizuku","Magisk"),("Magisk","Shizuku")):
+    find(provider.lower())
+    results=screen()
+    assert provider in results and "Displays" not in results,results
+    tap(provider)
+    assert "Dual-screen controls" in screen()
+    assert provider.lower() in screen()
+    back()
+    assert "Displays" in screen()
+    shell("am start -W --display 0 -f 0x10008000 -n org.dualkit.app/org.duo.lower.Preferences")
+find("rotation")
+tap("Displays")
+assert "Top rotation" in screen()
+tap("Top rotation")
+assert {"Use Android settings","Lock landscape","Allow rotation"}.issubset(screen())
+back()
+assert "Top rotation" in screen() and "Link screen brightness" in screen()
+assert "rotation" in screen(), "Back lost the search"
+shell("am start -W --display 0 -f 0x10008000 -n org.dualkit.app/org.duo.lower.Preferences")
+find("trackpad")
+tap("Keyboard & trackpad")
+tap("Open trackpad")
+for _ in range(20):
+    if 'Keyboard trackpad=true' in shell("dumpsys activity service org.dualkit.app/org.duo.lower.Lower"):
+        break
+    time.sleep(.2)
+else:
+    raise AssertionError("Trackpad failed to open directly")
+shell("input -d 2 tap 1230 40")
+time.sleep(.6)
+assert 'Keyboard trackpad=false' in shell("dumpsys activity service org.dualkit.app/org.duo.lower.Lower")
+back()
+back()
+print("Settings search, rotation choices, Back, direct trackpad and dismissal passed")

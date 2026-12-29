@@ -1,0 +1,3 @@
+<resources>
+    <string name="swipe_description">Keep the lower swipe handle available in Settings. Slide along either top edge to change brightness. Short taps there are repeated at the same spot on that screen. When Follow media volume is on, the volume buttons adjust the screen playing sound. Other buttons pass through. No keys are saved and no screen content is read.</string>
+</resources>

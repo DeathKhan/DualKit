@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+export ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/sdk}
+export PATH="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+mkdir -p build/stub app/src/main/assets/kit
+javac --release 11 -cp "$ANDROID_HOME/platforms/android-36/android.jar" -d build/stub stubs/*.java
+jar cf build/api.jar -C build/stub .
+g++ -std=c++17 -Wall -Werror native/test.cpp -o build/control-test
+build/control-test
+aarch64-linux-android33-clang -Oz -static -s native/launch.c -o app/src/main/assets/kit/launch
+aarch64-linux-android35-clang++ -std=c++17 -O2 -static-libstdc++ -s native/filter.cpp -o app/src/main/assets/kit/filter
+./gradlew --max-workers 5 -x lintVitalRunTests -x lintVitalAnalyzeRunTests -x lintVitalNouserlib -x lintVitalAnalyzeNouserlib ":app:assemble${1:-RunTests}"

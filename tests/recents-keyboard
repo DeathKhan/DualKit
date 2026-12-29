@@ -1,0 +1,33 @@
+#!/system/bin/sh
+# Run on the Duo with a manually opened keyboard and the top display in landscape.
+set -eu
+state(){
+    dumpsys activity service org.dualkit.app/org.duo.keyboard.DuoIME duo-layout | grep 'pending=false quick=true visible=true' >/dev/null
+}
+front(){
+    dumpsys window displays | awk '/Display: mDisplayId=/{lower=($2=="mDisplayId=2")} lower && /mObscuringWindow=/{print}'
+}
+state
+dumpsys display | grep 'mOverrideDisplayInfo=.*displayId 0,.*real 1920 x 1080' >/dev/null
+for pass in 1 2 3 4 5; do
+    am start --display 0 -a android.settings.SETTINGS >/dev/null 2>&1
+    sleep 1
+    input -d 0 keyevent KEYCODE_APP_SWITCH
+    sleep 1
+    (sleep .15; input -d 0 swipe 960 1078 960 400 180) &
+    gesture=$!
+    misses=0
+    for i in $(seq 1 25); do
+        owner=$(front)
+        case "$owner" in
+            *org.dualkit.app*) ;;
+            *) echo "uncovered: $owner"; misses=$((misses+1));;
+        esac
+    done
+    wait "$gesture"
+    sleep 1
+    dumpsys activity activities | grep 'topResumedActivity=.*com.droiddeck.launcher/.FrontEndActivity' >/dev/null
+    state
+    echo "$pass uncovered=$misses/25"
+    [ "$misses" = 0 ]
+done
