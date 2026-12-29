@@ -1,37 +1,108 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# DualKit Talk
+# DualKit Talk for Android
 
-DualKit Talk is a proposed local Android interoperability standard. An app describes what the user can do. The host arranges controls, respects the user's choice of screen and reports which surface it occupies. The app keeps its state and executes its own commands. The first profile, [Panel Actions v1](panel-actions-v1.md), is implemented in DualKit and the DroidDeck lab build. It is an independent draft.
+Put playback, search or fullscreen controls on the lower keyboard or trackpad. Find out when to move your own secondary content out of the way. Talk 0.1.0 implements [Panel Actions v1](panel-actions-v1.md).
 
-## Integrate today
+[Download the AAR](https://github.com/DeathKhan/DualKit/releases/download/talk-v0.1.0/dualkit-talk-0.1.0.aar) · [Run the sample](#run-the-sample) · [API reference](#api-reference)
 
-1. Keep a complete single-screen experience. Bind only to the selected keyboard's panel service while the activity participates. Use the [Android SDK example](../examples/PanelClient.java) and the manifest query in the wire specification.
-2. Offer up to two actions in priority order. Use zeroes if you only want occupancy updates. The host supplies the icons and labels and may show fewer controls. Keep essential actions reachable in your app.
-3. When the panel occupies a display, withdraw your own optional presentation there. Keep the main window focused and preserve selection, scroll and unsaved work. A release clears that reservation. Recheck availability and user preference before restoring anything. Never evict another app.
-4. Check focus and action availability again on invocation. A fullscreen toggle goes to the current window. A panel appearing, reconnecting or unlocking must never trigger a toggle. Restore UI separately from media playback.
-5. Unregister on pause, discard stale callbacks and republish current state on return. On service loss fall back to the app's own controls. Never require a specific keyboard to use the app.
+## Add to an app
 
-The current host verifies the primary foreground UID through DualKit's privileged task observer. Clients need no root. One registration per UID cannot distinguish two windows of the same app. Elect one publisher in that case. The wire carries only action IDs and panel display state. It provides no permission to inject input, read text, move tasks or inspect other apps.
+Use minSdk 29 or later and compileSdk 36 or later. Save the AAR under `app/libs/`. Add this dependency in your app's `build.gradle.kts`.
 
-## Examples
+```kotlin
+dependencies {
+    implementation(files("libs/dualkit-talk-0.1.0.aar"))
+}
+```
 
-| App | Available in v1 | Possible future profile |
-| --- | --- | --- |
-| Launcher | Yield a companion view when the keyboard appears | Restore the selected item after the user swaps screens |
-| Desktop | Offer fullscreen for the focused guest | Report the actual window state and offer explicit enter or exit |
-| Video | Offer play/pause and exit fullscreen | Route controls to a user-selected media session |
-| Dual-screen game | Observe panel occupancy and keep a single-screen fallback | Request a touch surface for gameplay and negotiate conflicts with typing |
-| Editor | Offer search | Offer a tool palette beside a pinned keyboard |
+The library includes the package visibility query. No extra permissions, root, network access or manual service binding are required in the client.
 
-## Proposed next profiles
+### Add a search button
 
-These are design targets. No v1 client should send new message formats.
+In an activity with a searchable screen, call `attach` once during `onCreate`. This example invokes Android's search callback. Substitute the same handler your own search button uses.
 
-- **Capabilities.** Discover a separate versioned endpoint. Negotiate each profile independently and return an initial snapshot plus change events. Fall back to v1 or native controls. Never reinterpret a published ID.
-- **Surfaces.** Describe content, companion, input and presentation roles with current bounds, safe areas, touch and pointer support. Treat display IDs as temporary. A docked monitor, a clamshell and a spanned foldable have different geometry. Use Android [connected displays](https://developer.android.com/develop/adaptive-apps/guides/support-connected-displays) for independent displays and [folding features](https://developer.android.com/develop/ui/compose/layouts/adaptive/foldables/learn-about-foldables) for hinge and occlusion within a window. Recompute on resize, rotation, folding or disconnect.
-- **Ownership.** Scope requests to a verified window and a short-lived session. Bind grants to caller identity and a surface generation. User pinning takes precedence over an app request. Offer grant, denial and revocation. If two apps are visible, target the one the user chose. If ownership is ambiguous, withhold the control.
-- **Actions.** Publish enabled and selected state, priority and accessible fallback labels. Prefer explicit enter and exit when the app can report state. Match results to request IDs, deduplicate within a session and expire pending requests on lock. Never retry a toggle automatically. Extensions need a namespace and a typed schema. Do not accept arbitrary intents, scripts or key sequences.
-- **Continuity.** On lock, suppress controls and input. On return, verify identity, take a fresh snapshot and restore only still-valid reservations. Preserve an explicit pause. For swaps or unplugging, preserve the user's work and provide a reachable fallback. Use events while connected and release resources on binder death.
+```kotlin
+import android.app.Activity
+import android.os.Bundle
+import org.dualkit.talk.DualKitTalk
+import org.dualkit.talk.DualKitTalk.Action
 
-Before promoting a profile, test it with two independent apps and a fallback host. Cover focus handoff, two windows from one UID, lock during a command, process death, keyboard replacement, a pinned panel, display removal and reconnection with a new ID. Verify that no stale click fires and every essential action remains reachable without Talk.
+class LibraryActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        DualKitTalk.attach(this, { onSearchRequested() }, Action.SEARCH)
+    }
+}
+```
+
+Callbacks run on the main thread. The activity retains the registration and the library handles resume, pause, keyboard changes and destruction. Keep the return value if the available actions change. Compose apps should attach in the activity once, outside recomposition.
+
+### Respond to the display and update buttons
+
+A player can use its existing playback and fullscreen handlers. Here `player` and `companion` stand for your app's own components.
+
+```kotlin
+val talk = DualKitTalk.attach(this, object : DualKitTalk.Listener {
+    override fun onAction(action: Action) {
+        when (action) {
+            Action.PLAY_PAUSE -> player.togglePlayback()
+            Action.FULLSCREEN -> player.enterFullscreen()
+            Action.EXIT_FULLSCREEN -> player.exitFullscreen()
+            else -> Unit
+        }
+    }
+
+    override fun onPanel(state: DualKitTalk.State, displayId: Int) {
+        companion.setReservedDisplay(displayId)
+    }
+}, Action.PLAY_PAUSE, Action.FULLSCREEN)
+
+player.onFullscreenChanged { full ->
+    talk.setActions(Action.PLAY_PAUSE,
+        if (full) Action.EXIT_FULLSCREEN else Action.FULLSCREEN)
+}
+```
+
+Only hide your own optional presentation on the reported display. On release, recheck that the display still exists and the user wants your presentation there. A panel update never requests playback or a focus change.
+
+## Run the sample
+
+From this repository with JDK 21, Android SDK 36 and a connected Android 11+ device, run the following commands. The sample builds independently of DualKit's native helpers.
+
+```sh
+./gradlew :talk-sample:installDebug
+adb shell am start --display 0 -n org.dualkit.sample/.StopwatchActivity
+```
+
+1. Without a compatible host, start and pause the timer using the on-screen buttons.
+2. For lower controls, select DualKit as the active keyboard, connect its task observer in Setup and open the keyboard or trackpad from the lower switcher. Keep Talk Stopwatch on the primary screen.
+3. Tap Play/Pause below. The timer above starts. Tap Fullscreen and watch that button change to Exit fullscreen. Tap again to restore the system bars.
+4. Switch apps. The stopwatch actions should disappear. Return and confirm that the timer kept its state.
+
+[Read the complete Java activity](../talk-sample/src/main/java/org/dualkit/sample/StopwatchActivity.java) or [inspect the client](../talk/src/main/java/org/dualkit/talk/DualKitTalk.java).
+
+## API reference
+
+| Method | Behavior |
+| --- | --- |
+| `DualKitTalk.attach(activity, listener, actions...)` | Call once in onCreate. Returns a client. Omit actions to observe panel state only. |
+| `talk.setActions(actions...)` | Replace the list in priority order. Zero clears the buttons, duplicates collapse and more than two throws. |
+| `talk.close()` | Permanently detach early. Automatic at activity destruction. |
+| `Listener.onAction(action)` | Handle the offered action using the same checks as your own UI. |
+| `Listener.onPanel(state, displayId)` | Optional. VISIBLE reports the occupied display. All other states report -1. |
+
+All public calls use the main thread. Available actions are `FULLSCREEN`, `EXIT_FULLSCREEN`, `PLAY_PAUSE` and `SEARCH`. The host owns placement, accessibility labels, icons and how many fit. Keep essential controls in your app.
+
+| State | What to check |
+| --- | --- |
+| UNAVAILABLE | The selected keyboard lacks a compatible service or binding failed. Local controls still work. |
+| WAITING | Awaiting a host reply. If persistent, check primary-screen focus and DualKit's Magisk or Shizuku connection. |
+| HIDDEN | The host replied. Open the lower panel to see actions. |
+| VISIBLE | The panel occupies the returned display ID. Do not hardcode a display number. |
+
+The current host tracks one registration per UID on the primary display. Elect one publisher if your app has multiple resumed windows. It does not provide custom icons, arbitrary commands, device control or a way to claim a display. Treat the selected keyboard as an external caller and keep sensitive operations behind your own confirmation.
+
+## Build and licensing
+
+Run `./gradlew :talk:assembleRelease :talk:lintRelease :talk:sdk`. The AAR is in `talk/build/outputs/aar/` and the source bundle is in `talk/build/sdk/`. The SDK, sample and Talk documentation use [Apache 2.0](../LICENSE-Apache-2.0). The DualKit host is GPLv3. [Future proposals](talk-roadmap.md) are separate from this API.

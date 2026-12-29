@@ -2,7 +2,11 @@
 
 DualKit is a free, open-source Android app for dual-screen handhelds. It combines a lower-screen app switcher, keyboard, trackpad, pointer and per-screen controls. The first hardware target is the Retroid Pocket Duo Lite Plus on Android 16. Support for other devices is experimental.
 
-App developers can use [DualKit Talk](docs/dualkit-talk.md) to offer contextual controls and coordinate use of the second screen. See the [protocol](docs/panel-actions-v1.md) and [Java example](examples/PanelClient.java).
+## Add DualKit controls to your Android app
+
+[Download the Android library](https://github.com/DeathKhan/DualKit/releases/download/talk-v0.1.0/dualkit-talk-0.1.0.aar) · [Quickstart and API](docs/dualkit-talk.md) · [Runnable stopwatch](talk-sample/src/main/java/org/dualkit/sample/StopwatchActivity.java)
+
+DualKit Talk lets a foreground app put two controls on the lower keyboard or trackpad and learn which display the panel occupies. The library handles discovery, registration and teardown. Your app keeps its normal controls and needs no root permission.
 
 ## First run
 
@@ -49,7 +53,7 @@ Use Linux, JDK 21, g++, Android platforms 36 and 37, build tools 36, the SDK pla
 
 DualKit uses GPLv3. The keyboard is derived from HeliBoard 4.2, upstream commit 0c60dffb03a4e2e7a37cb82210f5299f93c03979, with AOSP LatinIME and OpenBoard ancestry. See HeliBoard.md, LICENSE, LICENSE-Apache-2.0, LICENSE-CC-BY-SA-4.0 and the dictionary notices under app/src/main/assets.
 
-The [Talk documentation](docs/dualkit-talk.md) and [example client](examples/PanelClient.java) are available separately under [Apache 2.0](LICENSE-Apache-2.0). The keyboard and Android host remain under GPLv3 with the third-party notices above.
+The [Talk SDK](talk), [stopwatch sample](talk-sample), [Talk documentation](docs/dualkit-talk.md) and [example client](examples/PanelClient.java) are available separately under [Apache 2.0](LICENSE-Apache-2.0). The keyboard and Android host remain under GPLv3 with the third-party notices above.
 
 Precompiled language dictionaries are omitted from the public source tree. Word suggestions may be limited without an installed dictionary. Keep local dictionary files and signing keys outside contributions.
 

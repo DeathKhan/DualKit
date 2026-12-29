@@ -1,1 +1,2 @@
 include ':app'
+include ':talk', ':talk-sample'

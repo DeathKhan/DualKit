@@ -2,7 +2,7 @@
 
 # DualKit Talk — Panel Actions v1
 
-Draft for interoperability testing. Any Android app can be a client. Any selected input method can host the panel. There is no app allowlist, vendor SDK, network dependency or root requirement in the wire protocol. A host needs a reliable local way to determine the foreground owner. DualKit currently uses its task service for that check.
+Wire reference for host authors. App developers can use the [Android SDK](dualkit-talk.md) directly. Any Android app can be a client. Any selected input method can host the panel. There is no app allowlist, vendor SDK, network dependency or root requirement in the wire protocol. A host needs a reliable local way to determine the foreground owner. DualKit currently uses its task service for that check.
 
 ## Discovery and transport
 
@@ -43,7 +43,7 @@ Use Message.sendingUid supplied by Android. Never trust a package name supplied 
 
 Incompatible changes require a new discovery action. New action IDs may be added without changing v1. Test dismissal, lock and unlock, a background client, replacing controls, process death, an unsupported IME and a disconnected secondary display before shipping.
 
-## Example client
+## Low-level alternative
 
 [PanelClient.java](../examples/PanelClient.java) needs only the Android SDK. Keep one instance per participating foreground activity. In a media player, the callbacks could be implemented like this.
 
