@@ -126,6 +126,13 @@ final class WatchLayout {
             int id=Tasks.number(t,"taskId"),screen=Tasks.number(t,"displayId");
             ids[i++]=id;
             if(!t.getClass().getField("isVisible").getBoolean(t))continue;
+            if(screen>0&&!b.containsKey("secondaryOwner"+screen)
+                    &&(int)t.getClass().getMethod("getActivityType").invoke(t)==1
+                    &&(int)t.getClass().getMethod("getWindowingMode").invoke(t)!=2){
+                ComponentName app=(ComponentName)t.getClass().getField("topActivity").get(t);
+                if(app!=null&&!owner.home(app)&&!app.getClassName().endsWith(".SecondaryDisplayLauncher"))
+                    b.putString("secondaryOwner"+screen,app.getPackageName());
+            }
             if(screen==0&&!b.containsKey("panelOwner")&&(int)t.getClass().getMethod("getWindowingMode").invoke(t)!=2){
                 ComponentName top=(ComponentName)t.getClass().getField("topActivity").get(t);
                 if(top!=null)b.putString("panelOwner",top.getPackageName());

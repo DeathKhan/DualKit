@@ -78,6 +78,7 @@ public final class Rules {
     static void forgetOwner(){
         panelOwner="";
         org.duo.keyboard.PanelService.top(-1);
+        org.duo.keyboard.PanelService.otherApp(-1);
     }
     static void changed(Lower svc,Bundle b){
         if(svc.tasks==null||svc.display<=0)return;
@@ -89,6 +90,8 @@ public final class Rules {
             catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
             org.duo.keyboard.PanelService.top(uid);
         }
+        String below=b.getString("secondaryOwner"+svc.display,"");
+        org.duo.keyboard.PanelService.otherApp(!below.isEmpty()&&!below.equals(owner)?svc.display:-1);
         launcher=b.getBoolean("launcher")||SystemClock.uptimeMillis()<transitionUntil;
         if(launcher&&!blocked)setPriority(true);
         reviewPanel();

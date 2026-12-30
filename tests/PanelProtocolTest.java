@@ -2,6 +2,10 @@ package org.duo.keyboard;
 import static org.duo.keyboard.PanelProtocol.*;
 public class PanelProtocolTest {
     public static void main(String[] args){
+        if(occupied(-1,2,0,0)!=2||occupied(2,-1,0,0)!=2||occupied(-1,-1,0,0)!=-1)
+            throw new AssertionError("layout-only occupancy");
+        if(occupied(3,2,0,0)!=3||occupied(-1,2,SEARCH,0)!=-1||occupied(-1,2,0,PLAY_PAUSE)!=-1)
+            throw new AssertionError("panel priority or action listener");
         if(authorized(-1,-1)||authorized(10003,10002)||authorized(1000,1000)||!authorized(10002,10002))throw new AssertionError("owner");
         for(int id:new int[]{-1,0,5,999,Integer.MAX_VALUE})if(supported(id)!=0)throw new AssertionError("unknown");
         for(int id:new int[]{FULLSCREEN,PLAY_PAUSE,SEARCH,EXIT_FULLSCREEN})

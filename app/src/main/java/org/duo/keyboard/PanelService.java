@@ -9,7 +9,7 @@ import static org.duo.keyboard.PanelProtocol.*;
 
 public final class PanelService extends Service {
     private static PanelService running;
-    private static int foreground=-1, display=-1;
+    private static int foreground=-1, display=-1, other=-1;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final HashMap<Integer,Client> clients=new HashMap<>();
     private final Messenger channel=new Messenger(new Handler(Looper.getMainLooper(),this::receive));
@@ -53,13 +53,19 @@ public final class PanelService extends Service {
     private static Client current(){return running==null?null:running.clients.get(foreground);}
     private static void publish(){
         Client c=current();
-        if(c!=null)c.send(PANEL,display);
+        if(c!=null)c.send(PANEL,occupied(display,other,c.first,c.second));
         DuoIME.actionsChanged();
     }
     public static void top(int uid){
         if(uid==foreground)return;
         foreground=uid;
         publish();
+    }
+    public static void otherApp(int id){
+        if(other==id)return;
+        other=id;
+        Client c=current();
+        if(c!=null&&display<1&&c.first==0&&c.second==0)c.send(PANEL,other);
     }
     static void panel(int id){
         if(display==id)return;
