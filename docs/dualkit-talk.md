@@ -86,7 +86,7 @@ companion.onLayoutChanged { mode, displayId -> talk.setCompanionMode(mode, displ
 talk.setCompanionMode(companion.mode, companion.displayId)
 ```
 
-Report the user’s selected layout, `TOP_ONLY` or `BOTH_SCREENS`. Yield while another app occupies the panel. DualKit offers **Use top only** while both screens are in use and **Use both screens** when the lower display is free or another app is using it. On that explicit request, DualKit can return the lower app to the background. Keep navigation, selections and playback in the original activity. Call `setCompanionMode(UNAVAILABLE, -1)` when the display disconnects or this activity stops offering two layouts.
+Report the user’s selected layout, `TOP_ONLY` or `BOTH_SCREENS`. Yield while another app occupies the panel. DualKit offers **Top only** while both screens are in use and **Use both** when the lower display is free or another app is using it. On that explicit request, DualKit can return the lower app to the background. Keep navigation, selections and playback in the original activity. Call `setCompanionMode(UNAVAILABLE, -1)` when the display disconnects or this activity stops offering two layouts.
 
 ## Run the sample
 

@@ -963,7 +963,7 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
             if(WIDTH>=710){
                 TextView caption=text(label,32,BLUE);
                 button.addView(caption,new LinearLayout.LayoutParams(0,-1,1));
-                width=54+(int)Math.ceil(caption.getPaint().measureText("Use both screens"))+24;
+                width=54+(int)Math.ceil(caption.getPaint().measureText("Move down"))+24;
             }
             button.setOnClickListener(onClick);
             press(button);
@@ -991,8 +991,9 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
             }
             if(modes||restore){
                 boolean both=!e.both;
-                String label=both?"Use both screens":"Use top only";
-                addRowAction(row,label,label+" for "+e.label,both?4:3,v->{
+                String label=both?"Use both":"Top only";
+                String description=both?"Use both screens for "+e.label:"Use only the top screen for "+e.label;
+                addRowAction(row,label,description,both?4:3,v->{
                     if(sheet!=this||busy||leaving)return;
                     if(restore){act(e,10);return;}
                     if(PanelService.requestScreenMode(e.uid,display,both))leave();
