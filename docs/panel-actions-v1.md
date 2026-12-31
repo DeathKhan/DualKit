@@ -16,7 +16,7 @@ Read Settings.Secure.DEFAULT_INPUT_METHOD and parse it with ComponentName.unflat
 
 ## Messages
 
-All fields are Android Message integers. No Bundle, serialized object, key code, intent, URL or executable payload is needed.
+Actions, screen IDs and layout modes are integers. A registration may include the two optional integer Bundle fields described below.
 
 | what | Direction | arg1 | arg2 | replyTo |
 | --- | --- | --- | --- | --- |
@@ -24,6 +24,7 @@ All fields are Android Message integers. No Bundle, serialized object, key code,
 | 2 Unregister | Client to host | Ignored | Ignored | Same client Messenger |
 | 3 Panel state | Host to client | Occupied secondary display ID or -1 when released | 0 | Empty |
 | 4 Invoke | Host to client | Advertised action ID | 0 | Empty |
+| 5 Request companion layout | Host to client | Requested mode (1 or 2) | Registered secondary display ID | Empty |
 
 A client may register 0, 0 to receive layout updates only. Send a replacement registration to change the controls. The host reports the current display on registration or foreground acquisition and again on changes. An app should yield its secondary presentation on that display without moving focus. Reconcile against the latest state on resume. The host owns button placement, accessibility labels, localization and icons.
 
@@ -60,4 +61,10 @@ Call `panel.show(PanelClient.FULLSCREEN, PanelClient.PLAY_PAUSE)` on resume and 
 
 An activity that draws its own lower panel can call `talk.setCompanionPanel(true)` while that feature is active. Turn it off for single-screen mode. Register without keyboard actions. A layout-only registration with slot values (0, -1) opts in. Older hosts ignore the unknown slot and still report occupancy.
 
-When the registered foreground app yields to a lower task, its switcher row can offer **Restore both screens**. A tap backgrounds the lower task and returns focus to the upper app. The client waits for the normal panel-hidden callback before presenting again. Moving the task down remains a separate action. Passive listeners and keyboard action clients keep their existing behavior.
+When the registered foreground app yields to a lower task, the switcher can offer to restore both screens. A tap backgrounds the lower task and returns focus to the upper app. The client waits for the normal panel-hidden callback before presenting again.
+
+## Choosing a display layout
+
+An app that can switch layouts at runtime includes `companionMode` (1 for top only, 2 for both screens) and `companionDisplay` (a positive secondary display ID) in its registration Bundle. The mode is the app’s selected layout, including while its panel is temporarily covered. Omitting the fields withdraws the offer. Ignore unknown modes or an invalid or mismatched display. Keyboard action slots stay available.
+
+For the foreground app, show **Use top only** while its companion is visible and **Use both screens** when the panel is available or has been yielded. These actions keep the main activity on the primary display. On an explicit restore, background the displaced task and release any host-owned input surface on that display. Send message 5 with the desired layout and the same display ID. The client validates the live display, applies the choice and reports the selected layout in its registration. Occupancy messages still determine when it can present safely. Clients and hosts that only implement earlier v1 messages continue to interoperate.

@@ -2,7 +2,7 @@
 
 # DualKit Talk for Android
 
-Put playback, search or fullscreen controls on the lower keyboard or trackpad. Find out when to move your own secondary content out of the way. Talk 0.1.0 implements [Panel Actions v1](panel-actions-v1.md).
+Put playback, search or fullscreen controls on the lower keyboard or trackpad. An app with a companion display can also let the user switch layouts from the lower app switcher. Both features use [Panel Actions v1](panel-actions-v1.md).
 
 [Download the AAR](https://github.com/DeathKhan/DualKit/releases/download/talk-v0.1.0/dualkit-talk-0.1.0.aar) · [Run the sample](#run-the-sample) · [API reference](#api-reference)
 
@@ -66,6 +66,28 @@ player.onFullscreenChanged { full ->
 
 Only hide your own optional presentation on the reported display. On release, recheck that the display still exists and the user wants your presentation there. A panel update never requests playback or a focus change.
 
+### Let the user choose one or both screens
+
+Build Talk 0.2.0 with `./gradlew :talk:sdk` for this API. The packaged 0.1.0 download above supports keyboard actions and panel notifications. DualKit 0.1.36 adds the two switcher buttons.
+
+Register the secondary display your activity can actually use, including when the activity starts on the top screen alone. Here `companion` represents your app’s own layout and display selection.
+
+```kotlin
+val talk = DualKitTalk.attach(this, object : DualKitTalk.Listener {
+    override fun onAction(action: DualKitTalk.Action) {}
+    override fun onPanel(state: DualKitTalk.State, displayId: Int) {
+        companion.setReservedDisplay(displayId)
+    }
+    override fun onCompanionModeRequested(mode: DualKitTalk.CompanionMode, displayId: Int) {
+        companion.setLayout(mode, displayId)
+    }
+})
+companion.onLayoutChanged { mode, displayId -> talk.setCompanionMode(mode, displayId) }
+talk.setCompanionMode(companion.mode, companion.displayId)
+```
+
+Report the user’s selected layout, `TOP_ONLY` or `BOTH_SCREENS`. Yield while another app occupies the panel. DualKit offers **Use top only** while both screens are in use and **Use both screens** when the lower display is free or another app is using it. On that explicit request, DualKit can return the lower app to the background. Keep navigation, selections and playback in the original activity. Call `setCompanionMode(UNAVAILABLE, -1)` when the display disconnects or this activity stops offering two layouts.
+
 ## Run the sample
 
 From this repository with JDK 21, Android SDK 36 and a connected Android 11+ device, run the following commands. The sample builds independently of DualKit's native helpers.
@@ -88,6 +110,9 @@ adb shell am start --display 0 -n org.dualkit.sample/.StopwatchActivity
 | --- | --- |
 | `DualKitTalk.attach(activity, listener, actions...)` | Call once in onCreate. Returns a client. Omit actions to observe panel state only. |
 | `talk.setActions(actions...)` | Replace the list in priority order. Zero clears the buttons, duplicates collapse and more than two throws. |
+| `talk.setCompanionMode(mode, displayId)` | Offer both layouts for the selected secondary display, or withdraw the offer with UNAVAILABLE. Independent of keyboard action slots. |
+| `Listener.onCompanionModeRequested(mode, displayId)` | Apply an explicit switcher choice on this display. Report the selected layout back to the host. |
+| `talk.setCompanionPanel(enabled)` | Offer to restore a layout-only companion when another app occupies its display. |
 | `talk.close()` | Permanently detach early. Automatic at activity destruction. |
 | `Listener.onAction(action)` | Handle the offered action using the same checks as your own UI. |
 | `Listener.onPanel(state, displayId)` | Optional. VISIBLE reports the occupied display. All other states report -1. |

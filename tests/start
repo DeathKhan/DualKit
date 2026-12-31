@@ -3,7 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 dev(){ adb -s emulator-5584 "$@"; }
 [[ $(dev emu avd name|head -1|tr -d '\r') == DuoSwipe ]]
-apksigner sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out build/test.apk app/build/outputs/apk/runTests/DualKit_0.1.35-runTests.apk
+version=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' app/build.gradle.kts)
+apksigner sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --out build/test.apk "app/build/outputs/apk/runTests/DualKit_${version}-runTests.apk"
 dev install -r --no-incremental build/test.apk
 dev shell <<'ANDROID'
 appops set org.dualkit.app SYSTEM_ALERT_WINDOW allow

@@ -14,6 +14,7 @@ import java.util.*;
 import android.animation.*;
 import android.view.animation.PathInterpolator;
 import java.util.concurrent.*;
+import org.duo.keyboard.PanelService;
 import static android.view.WindowManager.LayoutParams.*;
 
 /** The local helper validates tasks and resolves media output without exposing playback metadata. */
@@ -835,7 +836,7 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
             }catch(Exception e){android.util.Log.w("DuoLower","Task action failed",e);}
             final boolean ok=success;
             ui.post(()->{
-                if(ok&&action==10)org.duo.keyboard.PanelService.restored(item.uid,screen);
+                if(ok&&action==10)PanelService.restored(item.uid,screen);
                 if(transition!=null)transition.finish(ok);
                 if(ticket!=generation||current!=sheet)return;
                 if(!ok){
@@ -871,6 +872,10 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
                     c.drawLine(1,7,9,15,ink);c.drawLine(17,7,9,15,ink);
                     c.rotate(180);
                 }
+            }else if(dir==3||dir==4){
+                if(dir==3)c.translate(0,9.5f);
+                c.drawRoundRect(-16,-17,16,-2,3,3,ink);
+                if(dir==4)c.drawRoundRect(-16,3,16,18,3,3,ink);
             }else{
                 c.scale(1,dir);
                 c.drawLine(0,-15,0,15,ink);
@@ -941,7 +946,7 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
             rows.addView(empty,-1,ROW);
         }
         Entry displaced(Entry item){
-            if(!item.top||item.background||item.both||!org.duo.keyboard.PanelService.canRestore(item.uid,display))return null;
+            if(!item.top||item.background||item.both||!PanelService.canRestore(item.uid,display))return null;
             for(Entry e:list)if(!e.top&&!e.background)return e;
             return null;
         }
@@ -963,13 +968,34 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
             labels.addView(name,-1,49);
             String location=e.both?"Both screens":e.background?(e.top?"Top":"Bottom")+" · Bring to front":e.top?"Top screen":"Bottom screen";
             boolean restore=displaced(e)!=null;
-            if(restore)location="Restore both screens";
+            boolean modes=(e.top||e.both)&&!e.background&&PanelService.offersScreenModes(e.uid,display);
             labels.addView(text(location,27,MUTED),-1,38);
             row.addView(labels,new LinearLayout.LayoutParams(0,-1,1));
             if(!e.both){
                 row.setOnClickListener(v->act(e,restore?10:e.top?9:1));press(row);
             }
-            if(!e.both){
+            if(modes||restore){
+                boolean both=!e.both;
+                String label=both?"Use both screens":"Use top only";
+                LinearLayout button=new LinearLayout(ctx);
+                button.setGravity(Gravity.CENTER_VERTICAL);
+                button.setContentDescription(label+" for "+e.label);
+                button.addView(new Glyph(both?4:3,BLUE),54,54);
+                int buttonWidth=78;
+                if(WIDTH>=710){
+                    TextView caption=text(label,32,BLUE);
+                    button.addView(caption,new LinearLayout.LayoutParams(0,-1,1));
+                    buttonWidth=54+(int)Math.ceil(caption.getPaint().measureText("Use both screens"))+24;
+                }
+                button.setOnClickListener(v->{
+                    if(sheet!=this||busy||leaving)return;
+                    if(restore){act(e,10);return;}
+                    if(PanelService.requestScreenMode(e.uid,display,both))leave();
+                    else message("Screen changed. Reopen the switcher.");
+                });
+                press(button);
+                row.addView(button,buttonWidth,100);
+            }else if(!e.both){
                 LinearLayout move=new LinearLayout(ctx);move.setGravity(Gravity.CENTER_VERTICAL);
                 Entry peer=e.top?null:partner();
                 move.setContentDescription(peer!=null?"Swap "+e.label+" with "+peer.label:

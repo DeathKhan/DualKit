@@ -16,19 +16,25 @@ public final class PanelService extends Service {
 
     private final class Client implements IBinder.DeathRecipient {
         final int uid,first,second;
+        final int mode, companionDisplay;
         final boolean companion;
         final Messenger endpoint;
         Client(Message m){
             uid=m.sendingUid;
+            Bundle data=m.peekData();
+            companionDisplay=data==null?-1:data.getInt("companionDisplay",-1);
+            int requested=data==null?0:data.getInt("companionMode",0);
+            mode=offersModes(requested,companionDisplay,companionDisplay)?requested:0;
             companion=PanelProtocol.companion(m.arg1,m.arg2);
             first=supported(m.arg1);
             second=PanelProtocol.second(first,m.arg2);
             endpoint=m.replyTo;
         }
         public void binderDied(){ui.post(()->remove(this));}
-        void send(int type,int value){
-            try{endpoint.send(Message.obtain(null,type,value,0));}
-            catch(RemoteException dead){remove(this);}
+        void send(int type,int value){send(type,value,0);}
+        boolean send(int type,int value,int screen){
+            try{endpoint.send(Message.obtain(null,type,value,screen));return true;}
+            catch(RemoteException dead){remove(this);return false;}
         }
     }
     private void remove(Client c){
@@ -53,16 +59,29 @@ public final class PanelService extends Service {
         return true;
     }
     private static Client current(){return running==null?null:running.clients.get(foreground);}
+    public static boolean offersScreenModes(int uid,int screen){
+        Client c=current();
+        return c!=null && authorized(uid,foreground) && offersModes(c.mode,c.companionDisplay,screen);
+    }
+    public static boolean requestScreenMode(int uid,int screen,boolean both){
+        if(!offersScreenModes(uid,screen) || !running.getSystemService(PowerManager.class).isInteractive()
+                || running.getSystemService(android.app.KeyguardManager.class).isKeyguardLocked())return false;
+        boolean sent=current().send(REQUEST_MODE,both?BOTH_SCREENS:TOP_ONLY,screen);
+        if(sent && both && display==screen)DuoIME.hideCompanionInput();
+        return sent;
+    }
     public static boolean canRestore(int uid,int screen){
         Client c=current();
-        return c!=null && c.companion && authorized(uid,foreground) && screen>0 && other==screen && (display<1||display==screen);
+        return c!=null && authorized(uid,foreground) && screen>0 && other==screen && (display<1||display==screen)
+                && (c.mode==0 ? c.companion : offersModes(c.mode,c.companionDisplay,screen));
     }
     public static void restored(int uid,int screen){
-        if(display==screen && authorized(uid,foreground))DuoIME.hideCompanionInput();
+        if(offersScreenModes(uid,screen))requestScreenMode(uid,screen,true);
+        else if(display==screen && authorized(uid,foreground))DuoIME.hideCompanionInput();
     }
     private static void publish(){
         Client c=current();
-        if(c!=null)c.send(PANEL,occupied(display,other,c.first,c.second));
+        if(c!=null)c.send(PANEL,c.mode!=0 ? occupied(display,other,0,0) : occupied(display,other,c.first,c.second));
         DuoIME.actionsChanged();
     }
     public static void top(int uid){
@@ -74,7 +93,7 @@ public final class PanelService extends Service {
         if(other==id)return;
         other=id;
         Client c=current();
-        if(c!=null&&display<1&&c.first==0&&c.second==0)c.send(PANEL,other);
+        if(c!=null&&display<1&&(c.mode!=0 || (c.first==0 && c.second==0)))c.send(PANEL,other);
     }
     static void panel(int id){
         if(display==id)return;
@@ -93,6 +112,8 @@ public final class PanelService extends Service {
     }
     @Override protected void dump(java.io.FileDescriptor fd,java.io.PrintWriter out,String[] args){
         out.println("display="+display+" owner="+foreground+" clients="+clients.keySet()+" matched="+(current()!=null));
+        Client c=current();
+        if(c!=null)out.println("companionMode="+c.mode+" companionDisplay="+c.companionDisplay+" otherDisplay="+other);
     }
     public IBinder onBind(Intent intent){
         return "org.dualkit.action.PANEL_V1".equals(intent.getAction())?channel.getBinder():null;

@@ -2,8 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 key=${DUALKIT_KEYS:-$HOME/.android/dualkit}
-apk=build/DualKit-0.1.35.apk
-apksigner sign --ks "$key/release.jks" --ks-pass "file:$key/storepass" --out "$apk" app/build/outputs/apk/nouserlib/DualKit_0.1.35-nouserlib.apk
+version=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"/\1/p' app/build.gradle.kts)
+apk="build/DualKit-$version.apk"
+apksigner sign --ks "$key/release.jks" --ks-pass "file:$key/storepass" --out "$apk" "app/build/outputs/apk/nouserlib/DualKit_${version}-nouserlib.apk"
 apksigner verify --print-certs "$apk" |grep 'SHA-256 digest'
 aapt2 dump permissions "$apk" >build/permissions
 if grep -E 'android.permission.(INTERNET|READ_CONTACTS|RECORD_AUDIO)' build/permissions; then exit 1; fi
