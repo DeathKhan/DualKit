@@ -518,7 +518,7 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
             in.writeInt(screen);in.writeInt(action);in.writeInt(task);in.writeString(base);
             in.writeString(homePackage());
             if(action==3||action==4||action==5)in.writeInt(followMedia()?1:0);
-            if(action==5){in.writeInt(peer.id);in.writeString(peer.component.flattenToString());}
+            if(action==5||action==10){in.writeInt(peer.id);in.writeString(peer.component.flattenToString());}
             if(tasks==null||!tasks.transact(IBinder.FIRST_CALL_TRANSACTION,in,out,0))throw new IOException();
             int count=out.readInt();
             if(count<0||count>128)throw new IOException();
@@ -536,6 +536,7 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
         final int id;
         final ComponentName component;
         final boolean top,both,settingsVisible,background,canSwap;
+        int uid=-1;
         String label;
         Drawable icon;
         Entry(PackageManager pm,int id,ComponentName component,int placement){
@@ -546,6 +547,7 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
             label=component.getPackageName();
             try{
                 ApplicationInfo app=pm.getApplicationInfo(label,0);
+                uid=app.uid;
                 icon=app.loadIcon(pm);
                 label=app.loadLabel(pm).toString();
             }catch(PackageManager.NameNotFoundException ignored){}
@@ -807,7 +809,8 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
         if(current==null||busy||current.leaving)return;
         busy=true;
         final int screen=display,ticket=generation;
-        Entry peer=action==5?current.partner():null;
+        Entry peer=action==5?current.partner():action==10?current.displaced(item):null;
+        if(action==10&&peer==null){busy=false;current.message("Screen changed. Reopen the switcher.");return;}
         if(action==5&&peer==null){busy=false;return;}
         boolean moving=action==3||action==4||action==5;
         boolean closing=action==2||action==6;
@@ -824,6 +827,7 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
             }catch(Exception e){android.util.Log.w("DuoLower","Task action failed",e);}
             final boolean ok=success;
             ui.post(()->{
+                if(ok&&action==10)org.duo.keyboard.PanelService.restored(item.uid,screen);
                 if(transition!=null)transition.finish(ok);
                 if(ticket!=generation||current!=sheet)return;
                 if(!ok){
@@ -928,6 +932,11 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
             TextView empty=text(title,33,MUTED);empty.setPadding(20,0,8,0);
             rows.addView(empty,-1,ROW);
         }
+        Entry displaced(Entry item){
+            if(!item.top||item.background||item.both||!org.duo.keyboard.PanelService.canRestore(item.uid,display))return null;
+            for(Entry e:list)if(!e.top&&!e.background)return e;
+            return null;
+        }
         Entry partner(){
             for(Entry other:list)if(other.canSwap)return other;
             return null;
@@ -945,10 +954,12 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
             name.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
             labels.addView(name,-1,49);
             String location=e.both?"Both screens":e.background?(e.top?"Top":"Bottom")+" · Bring to front":e.top?"Top screen":"Bottom screen";
+            boolean restore=displaced(e)!=null;
+            if(restore)location="Restore both screens";
             labels.addView(text(location,27,MUTED),-1,38);
             row.addView(labels,new LinearLayout.LayoutParams(0,-1,1));
             if(!e.both){
-                row.setOnClickListener(v->act(e,e.top?9:1));press(row);
+                row.setOnClickListener(v->act(e,restore?10:e.top?9:1));press(row);
             }
             if(!e.both){
                 LinearLayout move=new LinearLayout(ctx);move.setGravity(Gravity.CENTER_VERTICAL);

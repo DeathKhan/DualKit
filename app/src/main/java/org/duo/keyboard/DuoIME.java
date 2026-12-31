@@ -613,6 +613,9 @@ public final class DuoIME extends LatinIME implements DisplayManager.DisplayList
             org.duo.lower.Rules.setBelow(this,field==null?null:field.packageName,below);
         });
     }
+    static void hideCompanionInput(){
+        if(current!=null)current.requestHideSelf(0);
+    }
     static void actionsChanged(){
         if(current!=null&&current.active&&current.input!=null)current.renderActions();
     }

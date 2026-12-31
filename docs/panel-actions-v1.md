@@ -55,3 +55,9 @@ PanelClient panel = new PanelClient(this, this::setReservedDisplay, action -> {
 ```
 
 Call `panel.show(PanelClient.FULLSCREEN, PanelClient.PLAY_PAUSE)` on resume and `panel.close()` on pause. For a launcher, use `panel.show(0, 0)` to request layout updates alone. To publish a state change, call show again with the new actions. Keep all calls on the main thread.
+
+## Restoring a companion display
+
+An activity that draws its own lower panel can call `talk.setCompanionPanel(true)` while that feature is active. Turn it off for single-screen mode. Register without keyboard actions. A layout-only registration with slot values (0, -1) opts in. Older hosts ignore the unknown slot and still report occupancy.
+
+When the registered foreground app yields to a lower task, its switcher row can offer **Restore both screens**. A tap backgrounds the lower task and returns focus to the upper app. The client waits for the normal panel-hidden callback before presenting again. Moving the task down remains a separate action. Passive listeners and keyboard action clients keep their existing behavior.

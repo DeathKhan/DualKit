@@ -41,6 +41,16 @@ public final class DualKitTalk implements AutoCloseable {
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private Action first, second;
+    private boolean companion;
+
+    /** Allow an explicit switcher tap to return the lower display to this activity. */
+    public void setCompanionPanel(boolean enabled) {
+        checkMain();
+        if (closed) throw new IllegalStateException("Talk is closed");
+        if (companion == enabled) return;
+        companion = enabled;
+        if (connection != null) connection.send(REGISTER);
+    }
     private Connection connection;
     private boolean active, closed;
     private State state;
@@ -162,6 +172,8 @@ public final class DualKitTalk implements AutoCloseable {
         void send(int type) {
             if (remote == null) return;
             Message msg = Message.obtain(null, type, first == null ? 0 : first.id, second == null ? 0 : second.id);
+            // Legacy hosts ignore unknown slot IDs. Only layout listeners opt in.
+            if (type == REGISTER && companion && first == null && second == null) msg.arg2 = -1;
             msg.replyTo = reply;
             try { remote.send(msg); }
             catch (RemoteException dead) { onServiceDisconnected(null); }

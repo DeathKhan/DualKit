@@ -2,6 +2,8 @@ package org.duo.keyboard;
 import static org.duo.keyboard.PanelProtocol.*;
 public class PanelProtocolTest {
     public static void main(String[] args){
+        if(!companion(0,-1)||companion(0,0)||companion(SEARCH,-1)||companion(0,SEARCH))
+            throw new AssertionError("companion opt-in");
         if(occupied(-1,2,0,0)!=2||occupied(2,-1,0,0)!=2||occupied(-1,-1,0,0)!=-1)
             throw new AssertionError("layout-only occupancy");
         if(occupied(3,2,0,0)!=3||occupied(-1,2,SEARCH,0)!=-1||occupied(-1,2,0,PLAY_PAUSE)!=-1)

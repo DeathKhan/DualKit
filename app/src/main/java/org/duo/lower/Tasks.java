@@ -329,12 +329,34 @@ public final class Tasks extends Binder {
                 if(!focusUpper())return false;
                 out.writeInt(0);return true;
             }
-            boolean top=action==4 || action==6 || action==9;
+            boolean top=action==4 || action==6 || action==9 || action==10;
             List<?> active=runningTasks();
             Map<Integer,ComponentName> rows=list(top?0:display,active);
             ComponentName match=rows.get(id);
             if(match==null || !match.flattenToString().equals(base))return false;
-            if(action==1||action==9){if(!raise(id,top?0:display,base))return false;}
+            if(action==10){
+                int lower=in.readInt();
+                String expected=in.readString();
+                ComponentName peer=list(display,active).get(lower);
+                if(peer==null || !peer.flattenToString().equals(expected) ||
+                   upperPartner(active,rows)!=id || !presentations(display).isEmpty())return false;
+                boolean visible=false;
+                for(Object t:runningTasks()){
+                    if(number(t,"displayId")!=display||number(t,"userId")!=0||
+                       !t.getClass().getField("isVisible").getBoolean(t))continue;
+                    ComponentName baseActivity=(ComponentName)t.getClass().getField("baseActivity").get(t);
+                    if(new ComponentName("org.dualkit.app","org.duo.lower.SwitcherActivity").equals(baseActivity))continue;
+                    if(number(t,"taskId")!=lower || !peer.equals(baseActivity))return false;
+                    visible=true;
+                }
+                if(!visible)return false;
+                // Background the lower task without finishing it. The normal
+                // occupancy callback releases the panel to the foreground client.
+                java.lang.Process home=new ProcessBuilder("/system/bin/input","-d",Integer.toString(display),"keyevent","HOME").start();
+                if(!home.waitFor(2,java.util.concurrent.TimeUnit.SECONDS)){home.destroy();return false;}
+                if(home.exitValue()!=0 || !raise(id,0,base))return false;
+            }
+            else if(action==1||action==9){if(!raise(id,top?0:display,base))return false;}
             else if(action==2 || action==6) {
                 if(!((Boolean) taskApi.getMethod("removeTask",int.class).invoke(tasks,id)))return false;
             }else if(action==3 || action==4 || action==5) {

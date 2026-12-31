@@ -16,9 +16,11 @@ public final class PanelService extends Service {
 
     private final class Client implements IBinder.DeathRecipient {
         final int uid,first,second;
+        final boolean companion;
         final Messenger endpoint;
         Client(Message m){
             uid=m.sendingUid;
+            companion=PanelProtocol.companion(m.arg1,m.arg2);
             first=supported(m.arg1);
             second=PanelProtocol.second(first,m.arg2);
             endpoint=m.replyTo;
@@ -51,6 +53,13 @@ public final class PanelService extends Service {
         return true;
     }
     private static Client current(){return running==null?null:running.clients.get(foreground);}
+    public static boolean canRestore(int uid,int screen){
+        Client c=current();
+        return c!=null && c.companion && authorized(uid,foreground) && screen>0 && other==screen && (display<1||display==screen);
+    }
+    public static void restored(int uid,int screen){
+        if(display==screen && authorized(uid,foreground))DuoIME.hideCompanionInput();
+    }
     private static void publish(){
         Client c=current();
         if(c!=null)c.send(PANEL,occupied(display,other,c.first,c.second));
