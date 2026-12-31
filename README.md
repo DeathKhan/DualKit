@@ -10,7 +10,7 @@ DualKit Talk lets a foreground app put two controls on the lower keyboard or tra
 
 ## First run
 
-1. Install [DualKit 0.1.35](https://github.com/DeathKhan/DualKit/releases/tag/v0.1.35) or build and sign the APK below. Keep an alternative Android keyboard enabled for recovery.
+1. Install [DualKit 0.1.37](https://github.com/DeathKhan/DualKit/releases/tag/v0.1.37) or build and sign the APK below. Keep an alternative Android keyboard enabled for recovery.
 2. Open **DualKit → Setup**. In landscape, choose sections on the left and edit settings on the right. Allow display over apps and enable DualKit in Android Accessibility for edge gestures and volume buttons.
 3. Pick one connection. On a rooted device tap **Connect with Magisk** and grant DualKit access in Magisk → Superuser. Otherwise install Shizuku, start it with wireless debugging, then return to Setup and tap **Connect with Shizuku**. Shizuku is experimental and may need restarting after a reboot.
 4. For typing and trackpad input, enable the DualKit keyboard and select it in Setup. Dictation uses the voice input service selected on the device.
