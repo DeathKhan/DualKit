@@ -954,6 +954,21 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
             for(Entry other:list)if(other.canSwap)return other;
             return null;
         }
+        void addRowAction(LinearLayout row,String label,String description,int icon,View.OnClickListener onClick){
+            LinearLayout button=new LinearLayout(ctx);
+            button.setGravity(Gravity.CENTER_VERTICAL);
+            button.setContentDescription(description);
+            button.addView(new Glyph(icon,BLUE),54,54);
+            int width=78;
+            if(WIDTH>=710){
+                TextView caption=text(label,32,BLUE);
+                button.addView(caption,new LinearLayout.LayoutParams(0,-1,1));
+                width=54+(int)Math.ceil(caption.getPaint().measureText("Use both screens"))+24;
+            }
+            button.setOnClickListener(onClick);
+            press(button);
+            row.addView(button,width,100);
+        }
         View row(Entry e){
             LinearLayout row=new LinearLayout(ctx);row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(18,0,4,0);
@@ -977,33 +992,19 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
             if(modes||restore){
                 boolean both=!e.both;
                 String label=both?"Use both screens":"Use top only";
-                LinearLayout button=new LinearLayout(ctx);
-                button.setGravity(Gravity.CENTER_VERTICAL);
-                button.setContentDescription(label+" for "+e.label);
-                button.addView(new Glyph(both?4:3,BLUE),54,54);
-                int buttonWidth=78;
-                if(WIDTH>=710){
-                    TextView caption=text(label,32,BLUE);
-                    button.addView(caption,new LinearLayout.LayoutParams(0,-1,1));
-                    buttonWidth=54+(int)Math.ceil(caption.getPaint().measureText("Use both screens"))+24;
-                }
-                button.setOnClickListener(v->{
+                addRowAction(row,label,label+" for "+e.label,both?4:3,v->{
                     if(sheet!=this||busy||leaving)return;
                     if(restore){act(e,10);return;}
                     if(PanelService.requestScreenMode(e.uid,display,both))leave();
                     else message("Screen changed. Reopen the switcher.");
                 });
-                press(button);
-                row.addView(button,buttonWidth,100);
             }else if(!e.both){
-                LinearLayout move=new LinearLayout(ctx);move.setGravity(Gravity.CENTER_VERTICAL);
                 Entry peer=e.top?null:partner();
-                move.setContentDescription(peer!=null?"Swap "+e.label+" with "+peer.label:
-                    "Move "+e.label+" to the "+(e.top?"bottom":"top")+" screen");
-                move.addView(new Glyph(peer!=null?2:e.top?1:-1,BLUE),54,54);
-                if(WIDTH>=710)move.addView(text(peer!=null?"Swap":e.top?"Move down":"Move up",32,BLUE),-2,-1);
-                move.setOnClickListener(v->act(e,peer!=null?5:e.top?4:3));press(move);
-                row.addView(move,WIDTH<710?78:246,100);
+                String label=peer!=null?"Swap":e.top?"Move down":"Move up";
+                String description=peer!=null?"Swap "+e.label+" with "+peer.label:
+                    "Move "+e.label+" to the "+(e.top?"bottom":"top")+" screen";
+                addRowAction(row,label,description,peer!=null?2:e.top?1:-1,
+                        v->act(e,peer!=null?5:e.top?4:3));
             }
             Glyph close=new Glyph(0,MUTED);
             close.setContentDescription("Close "+e.label+" on "+(e.both?"both screens":e.top?"the top screen":"the bottom screen"));
