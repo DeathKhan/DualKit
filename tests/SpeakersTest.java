@@ -1,5 +1,6 @@
 package org.duo.lower;
 import static org.duo.lower.SpeakerPolicy.*;
+import static org.duo.lower.VolumeRoute.*;
 
 public class SpeakersTest {
     private static void expect(boolean ok){if(!ok)throw new AssertionError();}
@@ -42,8 +43,51 @@ public class SpeakersTest {
                 pair.focus=focusSide(55,lower);expect(pair.target()==NONE);
             }
         }
+        for(int voice:new int[]{TOP,BOTTOM}){
+            int media=BOTH-voice;
+            SpeakerPolicy p=new SpeakerPolicy();
+            p.communication=true;
+            p.voicePlayer(10,voice);
+            p.focus=voice;
+            expect(p.control()==NONE && !p.carry(10,voice));
+            p.player(11,media);
+            expect(call(p.control()) && panel(p.control())==voice);
+            p.focus=media;
+            expect(p.control()==media && !call(p.control()));
+            p.focus=NONE;
+            expect(p.control()==NONE);
+            p.focus=voice;
+            p.player(12,voice);
+            expect(p.control()==NONE);
+            p=new SpeakerPolicy();
+            p.communication=true;p.focus=media;
+            p.player(11,media);p.player(12,voice);
+            expect(p.control()==NONE);
+            p=new SpeakerPolicy();
+            p.communication=true;p.focus=media;
+            p.player(11,media);p.voicePlayer(12,NONE);
+            expect(p.control()==NONE);
+        }
+        long local=key(SPEAKER,0,false);
+        expect(transfer(local) && !transfer(key(SPEAKER,SPEAKER,true)));
+        for(int route:new int[]{WIRED_HEADSET,WIRED_HEADPHONE,USB_HEADSET,USB_DEVICE,SCO,SCO_HEADSET,A2DP,A2DP_HEADPHONES,BLE_HEADSET}){
+            long listening=key(route,0,false),chat=key(route,route,true);
+            expect(listening!=0 && chat!=0 && listening!=chat);
+            expect(!transfer(listening) && !transfer(chat));
+            expect(repeat(chat,chat) && !repeat(listening,chat) && !repeat(local,listening));
+            expect(key(route,SPEAKER,true)==0 && key(SPEAKER,route,true)==0);
+        }
+        expect(key(A2DP,SCO_HEADSET,true)!=0);
+        expect(!repeat(key(A2DP,SCO_HEADSET,true),key(SCO_HEADSET,SCO_HEADSET,true)));
+        expect(key(USB_DEVICE,USB_HEADSET,true)!=0);
+        expect(key(WIRED_HEADSET,USB_DEVICE,true)==0);
+        for(int unsupported:new int[]{0,1,512,1024,WIRED_HEADSET|SPEAKER,0x20000002}){
+            expect(key(unsupported,0,false)==0 && key(unsupported,unsupported,true)==0);
+        }
+        expect(!repeat(0,0));
+        System.out.println("Headphone, speaker, Bluetooth profile change, mixed route and transfer checks passed");
         VolumeHold h=new VolumeHold();
-        for(int side:new int[]{100,200})for(int step:new int[]{1,-1}){
+        for(int side:new int[]{100,200,500,600})for(int step:new int[]{1,-1}){
             int result=side+8;
             h.start(step,result,1000);
             expect(!h.ready(1349));

@@ -704,7 +704,7 @@ class Preferences : Activity() {
                 navigate("Typing and languages","Layouts, suggestions, voice input and toolbar"){launch(Intent(this,helium314.keyboard.settings.SettingsActivity::class.java))}
                 if(dual&&ready()&&selected())action("Open trackpad"){trackpad()}
             }
-            "Audio"->toggle("Follow media volume","speakers","Carry volume with the playing app. When both screens play audio, tap the screen to adjust.")
+            "Audio"->toggle("Follow media volume","speakers","Tap a screen, then use the volume buttons. Works with speakers and compatible headphones. The Call meter adjusts voice chat.")
             "Controllers"->{
                 if(pad&&root)toggle("Controller filter","filter","Apply tuning to games. Center both sticks before enabling.",false){
                     Access.change(this,SettingPolicy.Change.FILTER);remember();render()

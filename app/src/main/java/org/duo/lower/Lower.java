@@ -428,7 +428,7 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
         }
     }
     void showLevel(int result){
-        int screen=result/100==SpeakerPolicy.TOP?0:display;
+        int screen=SpeakerPolicy.panel(result/100)==SpeakerPolicy.TOP?0:display;
         try{
             if(level==null||level.screen!=screen){
                 clearLevel();
@@ -444,6 +444,7 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
                 p.x=w/3;p.setTitle("Duo media volume");p.setFitInsetsTypes(WindowInsets.Type.systemBars());
                 levelManager.addView(level,p);
             }
+            level.call=SpeakerPolicy.call(result/100);
             level.value=result%100;
             level.invalidate();
             ui.removeCallbacks(hideLevel);
@@ -452,6 +453,7 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
     }
     static final class Level extends View{
         final int screen;
+        boolean call;
         int value;
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         final Path speaker=new Path();
@@ -466,7 +468,13 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
             c.drawRoundRect(0,0,48,192,24,24,paint);
             paint.setColor(0xff505256);c.drawRoundRect(18,15,30,147,6,6,paint);
             if(value>0){paint.setColor(0xffb3caff);c.drawRoundRect(18,147-12-8*value,30,147,6,6,paint);}
-            paint.setColor(WHITE);c.drawPath(speaker,paint);
+            paint.setColor(WHITE);
+            if(call){
+                paint.setTextSize(14);paint.setTextAlign(Paint.Align.CENTER);
+                c.drawText("Call",24,173,paint);
+                return;
+            }
+            c.drawPath(speaker,paint);
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2);paint.setStrokeCap(Paint.Cap.ROUND);
             if(value==0){c.drawLine(29,165,35,171,paint);c.drawLine(35,165,29,171,paint);}
             else{

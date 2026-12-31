@@ -17,7 +17,7 @@ javac -d build/tests app/src/main/java/org/duo/keyboard/KeySwipe.java tests/KeyS
 java -cp build/tests org.duo.keyboard.KeySwipeTest
 javac -d build/tests app/src/main/java/org/duo/lower/WatchSize.java tests/WatchSizeTest.java
 java -cp build/tests org.duo.lower.WatchSizeTest
-javac -d build/tests app/src/main/java/org/duo/lower/{SetupPolicy,ShellPolicy,SwitchPolicy,SettingPolicy,PointerMotion,SpeakerPolicy,VolumeHold,EdgeScale}.java tests/{Access,Settings,Edge,Pointer,Speakers}Test.java
+javac -d build/tests app/src/main/java/org/duo/lower/{SetupPolicy,ShellPolicy,SwitchPolicy,SettingPolicy,PointerMotion,SpeakerPolicy,VolumeRoute,VolumeHold,EdgeScale}.java tests/{Access,Settings,Edge,Pointer,Speakers}Test.java
 for test in Access Settings Edge Pointer Speakers; do java -cp build/tests org.duo.lower.${test}Test; done
 g++ -Wall -Werror -std=c++17 native/test.cpp -o build/tests/controller
 build/tests/controller

@@ -14,8 +14,8 @@ android {
         applicationId = "org.dualkit.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 34
-        versionName = "0.1.33"
+        versionCode = 36
+        versionName = "0.1.35"
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("arm64-v8a", "x86_64"))
