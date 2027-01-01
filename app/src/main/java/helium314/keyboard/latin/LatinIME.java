@@ -1070,6 +1070,16 @@ public class LatinIME extends InputMethodService implements
         mKeyboardSwitcher.deallocateMemory();
     }
 
+    /** Releases native dictionaries and layout caches while the IME is idle in a long-lived host process. */
+    protected void trimIdleMemory() {
+        deallocateMemory();
+        mKeyboardSwitcher.trimMemory();
+        KeyboardLayoutSet.Companion.onSystemLocaleChanged();
+        mDictionaryFacilitator.closeDictionaries();
+        EmojiPalettesView.closeDictionaryFacilitator();
+        EmojiSearchActivity.Companion.closeDictionaryFacilitator();
+    }
+
     @Override
     public void onUpdateSelection(final int oldSelStart, final int oldSelEnd,
                                   final int newSelStart, final int newSelEnd,

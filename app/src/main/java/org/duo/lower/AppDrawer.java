@@ -18,13 +18,19 @@ import java.util.Locale;
 /** Transient drawer. Finishing reveals the original lower task without invoking Home. */
 public final class AppDrawer extends Activity {
     private static final class App {
+        final ResolveInfo info;
         final ComponentName component;
-        final String name;
-        final Drawable icon;
+        final String name, lowerName;
+        Drawable icon;
         App(ResolveInfo info,PackageManager pm){
+            this.info=info;
             component=new ComponentName(info.activityInfo.packageName,info.activityInfo.name);
             name=info.loadLabel(pm).toString();
-            icon=info.loadIcon(pm);
+            lowerName=name.toLowerCase(Locale.ROOT);
+        }
+        Drawable icon(PackageManager pm){
+            if(icon==null)icon=info.loadIcon(pm);
+            return icon;
         }
     }
     private final ArrayList<App> apps=new ArrayList<>(),shown=new ArrayList<>();
@@ -91,8 +97,9 @@ public final class AppDrawer extends Activity {
                 cell.setCompoundDrawablePadding(dp(7));
             }
             App app=getItem(i);
-            app.icon.setBounds(0,0,dp(48),dp(48));
-            cell.setCompoundDrawables(null,app.icon,null,null);
+            Drawable d=app.icon(getPackageManager());
+            d.setBounds(0,0,dp(48),dp(48));
+            cell.setCompoundDrawables(null,d,null,null);
             cell.setText(app.name);
             return cell;
         }
@@ -100,8 +107,12 @@ public final class AppDrawer extends Activity {
     private void filter(){
         String term=search.getText().toString().trim().toLowerCase(Locale.ROOT);
         shown.clear();
-        for(App app:apps)if(app.name.toLowerCase(Locale.ROOT).contains(term))shown.add(app);
+        for(App app:apps)if(app.lowerName.contains(term))shown.add(app);
         adapter.notifyDataSetChanged();grid.setSelection(0);
+    }
+    @Override protected void onDestroy(){
+        apps.clear();shown.clear();
+        super.onDestroy();
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);

@@ -56,7 +56,10 @@ public final class SwipeService extends AccessibilityService {
         int flag=AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
         if(Build.VERSION.SDK_INT>=34)
             info.setMotionEventSources(pointer!=null&&pointer.active()?android.view.InputDevice.SOURCE_JOYSTICK:0);
-        if(Panels.retroid()&&getSharedPreferences("placement",0).getBoolean("enabled",true)&&(getSharedPreferences("placement",0).getBoolean("speakers",true)||getSharedPreferences("placement",0).getBoolean("duoPointer",true)))info.flags|=flag;
+        boolean enabled=getSharedPreferences("placement",0).getBoolean("enabled",true);
+        boolean wantSpeakers=Panels.retroid()&&getSharedPreferences("placement",0).getBoolean("speakers",true);
+        boolean wantPointer=Panels.handheld()&&getSharedPreferences("placement",0).getBoolean("duoPointer",true);
+        if(enabled&&(wantSpeakers||wantPointer))info.flags|=flag;
         else {info.flags&=~flag;up=down=false;}
         setServiceInfo(info);
     }

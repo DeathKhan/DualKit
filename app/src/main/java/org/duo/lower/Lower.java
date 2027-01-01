@@ -37,7 +37,7 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
     final ExecutorService worker=Executors.newSingleThreadExecutor();
     int generation, anchor, mounts, releases;
     boolean loading, busy;
-    int WIDTH=1104, MAX_HEIGHT=536, mid=640; static final int HANDLE_WIDTH=296, GRIP=160;
+    int WIDTH=1104, MAX_HEIGHT=536, mid=640, handleWidth=HANDLE_WIDTH, gripWidth=GRIP; static final int HANDLE_WIDTH=296, GRIP=160;
     static final int PANEL=0xff000000, DIVIDER=0xff292929;
     static final PathInterpolator EASE=new PathInterpolator(.2f,0,.15f,1);
     static final PathInterpolator EXIT=new PathInterpolator(.4f,0,1,1);
@@ -330,33 +330,32 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
     }
     void attach(){
         if(edge!=null)return;
-        for(Display d:screens.getDisplays()){
-            Point size=new Point();d.getRealSize(size);
-            Display target=Panels.lower(this);
-            if(target==null||d.getDisplayId()!=target.getDisplayId())continue;
-            mid=size.x/2; WIDTH=Math.min(1104,size.x-24); MAX_HEIGHT=Math.min(536,size.y-68);
-            try{
-                display=d.getDisplayId();
-                ctx=createDisplayContext(d).createWindowContext(TYPE_APPLICATION_OVERLAY,null);
-                wm=ctx.getSystemService(WindowManager.class);
-                SwipeService service=SwipeService.connected;
-                if(service!=null){
-                    try{
-                        mountTargets(service.createWindowContext(d,TYPE_ACCESSIBILITY_OVERLAY,null),true);
-                        return;
-                    }catch(RuntimeException unavailable){
-                        android.util.Log.w("DuoLower","Navigation service unavailable",unavailable);
-                        removeEdge();
-                        display=d.getDisplayId();
-                        ctx=createDisplayContext(d).createWindowContext(TYPE_APPLICATION_OVERLAY,null);
-                        wm=ctx.getSystemService(WindowManager.class);
-                    }
+        Display d=Panels.lower(this);
+        if(d==null)return;
+        Point size=new Point();d.getRealSize(size);
+        mid=size.x/2; WIDTH=Math.min(1104,size.x-24); MAX_HEIGHT=Math.min(536,size.y-68);
+        handleWidth=Math.min(HANDLE_WIDTH,Math.max(160,size.x/3));
+        gripWidth=Math.min(GRIP,Math.max(96,handleWidth*54/100));
+        try{
+            display=d.getDisplayId();
+            ctx=createDisplayContext(d).createWindowContext(TYPE_APPLICATION_OVERLAY,null);
+            wm=ctx.getSystemService(WindowManager.class);
+            SwipeService service=SwipeService.connected;
+            if(service!=null){
+                try{
+                    mountTargets(service.createWindowContext(d,TYPE_ACCESSIBILITY_OVERLAY,null),true);
+                    return;
+                }catch(RuntimeException unavailable){
+                    android.util.Log.w("DuoLower","Navigation service unavailable",unavailable);
+                    removeEdge();
+                    display=d.getDisplayId();
+                    ctx=createDisplayContext(d).createWindowContext(TYPE_APPLICATION_OVERLAY,null);
+                    wm=ctx.getSystemService(WindowManager.class);
                 }
-                mountTargets(ctx,false);
-                return;
-            }catch(WindowManager.InvalidDisplayException lost){
-                detach();ui.postDelayed(this::attach,500);return;
             }
+            mountTargets(ctx,false);
+        }catch(WindowManager.InvalidDisplayException lost){
+            detach();ui.postDelayed(this::attach,500);
         }
     }
     // Navigation and brightness targets use the accessibility service.
@@ -364,14 +363,14 @@ public final class Lower extends Service implements DisplayManager.DisplayListen
     void mountTargets(Context host,boolean accessible){
         edgeManager=host.getSystemService(WindowManager.class);
         accessibleEdge=accessible;
-        WindowManager.LayoutParams lip=params(-1,18),box=params(HANDLE_WIDTH,48);
+        WindowManager.LayoutParams lip=params(-1,18),box=params(handleWidth,48);
         if(accessible)lip.type=box.type=TYPE_ACCESSIBILITY_OVERLAY;
         edge=new View(host);edge.setOnTouchListener(new Gesture(false));
         if(!getSharedPreferences("placement",0).getBoolean("wide",true))edge.setVisibility(View.GONE);
         edgeManager.addView(edge,lip);
         FrameLayout area=new FrameLayout(host);handle=area;
         marker=grip(host);
-        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(GRIP,9,Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM);
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(gripWidth,9,Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM);
         lp.bottomMargin=9;area.addView(marker,lp);
         area.setContentDescription("Show apps. Drag sideways to reposition.");
         area.setOnClickListener(v->{if(sheet==null&&!loading){taps++;lastAction="tap";show();}});

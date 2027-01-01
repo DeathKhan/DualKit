@@ -65,6 +65,9 @@ public final class DuoIME extends LatinIME implements DisplayManager.DisplayList
     private Boolean override;
     private int side;
     private final Runnable refresh = () -> { if(active) arrange(true); };
+    private final Runnable idleTrim = () -> {
+        if(!this.active&&!this.quickPad&&!this.manual.open())trimIdleMemory();
+    };
 
     private final Runnable panelPolicyChanged=()->{
         if(!active||panel==null)return;
@@ -104,6 +107,7 @@ public final class DuoIME extends LatinIME implements DisplayManager.DisplayList
         }
     };
     @Override public void onStartInput(EditorInfo info,boolean restarting){
+        ui.removeCallbacks(idleTrim);
         super.onStartInput(info,restarting);
         Display target=lower();
         String mode=handoff.take(target==null?-1:target.getDisplayId(),android.os.SystemClock.elapsedRealtime());
@@ -216,6 +220,7 @@ public final class DuoIME extends LatinIME implements DisplayManager.DisplayList
         }catch(RuntimeException missing){return 0;}
     }
     @Override public void onStartInputView(EditorInfo info,boolean restarting){
+        ui.removeCallbacks(idleTrim);
         if(!manual.open()&&(!active||!restarting)){closePad();override=null;}
         active=true;
         explicitHide=false;
@@ -285,8 +290,16 @@ public final class DuoIME extends LatinIME implements DisplayManager.DisplayList
         unregisterReceiver(quickControl);
         ui.removeCallbacks(cancelQuickPad);
         ui.removeCallbacks(openQuickPad);
+        ui.removeCallbacks(idleTrim);
         if(screens!=null)screens.unregisterDisplayListener(this);
         stopPanel();super.onDestroy();
+    }
+    @Override public void onTrimMemory(int level){
+        super.onTrimMemory(level);
+        if(!active&&!quickPad&&!manual.open()&&level>=TRIM_MEMORY_UI_HIDDEN){
+            ui.removeCallbacks(idleTrim);
+            trimIdleMemory();
+        }
     }
     private void stopPanel(){
         if(panel!=null&&manual.open()&&!explicitHide&&lower()==null&&
@@ -304,6 +317,8 @@ public final class DuoIME extends LatinIME implements DisplayManager.DisplayList
         ui.removeCallbacks(refresh);cancelRepeat();
         dismissPanel();
         panelWidth=keyHeight=0;expanded=false;
+        ui.removeCallbacks(idleTrim);
+        ui.postDelayed(idleTrim,20_000L);
     }
     private void schedule(){ui.removeCallbacks(refresh);ui.post(refresh);}
     private void mount(FrameLayout parent){
@@ -522,7 +537,7 @@ public final class DuoIME extends LatinIME implements DisplayManager.DisplayList
         if(panel==null&&full&&pinned&&PanelGeometry.matches(dock.getWidth(),dock.getHeight(),size.x,size.y))
             height=Math.min(height,dock.getHeight());
         int reserved=navigationSpace(bottom,display.getDisplayId()!=Display.DEFAULT_DISPLAY);
-        int arrows=full&&!split?92:0;
+        int arrows=full&&!split?Math.min(92,Math.max(54,Math.round(height*.14f))):0;
         int strip=getResources().getDimensionPixelSize(R.dimen.config_suggestions_strip_height);
         int width=pinned||panel!=null?size.x:0;
         // Compact leaves the freed space to the app. Full uses it for taller keys.

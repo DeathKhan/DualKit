@@ -29,7 +29,7 @@ final class DuoPointer implements Choreographer.FrameCallback {
 
     DuoPointer(SwipeService service){this.service=service;}
     boolean enabled(){
-        return Panels.retroid()&&Build.VERSION.SDK_INT>=34&&service.getSharedPreferences("placement",0).getBoolean("duoPointer",true)
+        return Panels.handheld()&&Build.VERSION.SDK_INT>=34&&service.getSharedPreferences("placement",0).getBoolean("duoPointer",true)
             &&android.provider.Settings.System.getInt(service.getContentResolver(),"global_gamepad_to_mouse_mode",0)==0;
     }
     boolean active(){return p!=null;}
@@ -48,8 +48,11 @@ final class DuoPointer implements Choreographer.FrameCallback {
         return builtIn(d);
     }
     static boolean builtIn(InputDevice d){
-        return d!=null&&d.getVendorId()==0x2022&&d.getProductId()==0x3001&&
-            ("Retroid Pocket Controller".equals(d.getName())||"Duo Controls".equals(d.getName()));
+        if(d==null)return false;
+        if(d.getVendorId()==0x2022&&d.getProductId()==0x3001&&
+            ("Retroid Pocket Controller".equals(d.getName())||"Duo Controls".equals(d.getName())))return true;
+        return Panels.anbernicRgDs()&&!d.isExternal()&&
+            (d.getSources()&InputDevice.SOURCE_GAMEPAD)==InputDevice.SOURCE_GAMEPAD;
     }
     boolean key(KeyEvent e){
         int k=e.getKeyCode();
